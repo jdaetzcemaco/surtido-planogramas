@@ -578,6 +578,18 @@
       "key": "posicionIdImportacionProductos",
       "value": "",
       "description": "Se llena durante la corrida (importación de productos: posición con 2 accesorios y ganchos de exhibición)."
+    },
+    {
+      "key": "EJECUTAR_VISION_REAL",
+      "value": "false",
+      "type": "string",
+      "description": "Poner en true para ejecutar el request '200 - Análisis real' de la carpeta 22 (llama a n8n y a Anthropic: consume créditos). Con false se omite."
+    },
+    {
+      "key": "TOKEN_CAO_SIN_REGLA_A",
+      "value": "",
+      "type": "string",
+      "description": "JWT de CAO de un usuario sin la regla A (p. ej. solo PLA009/PLA010). Definirlo en el entorno de Postman, no se versiona. Vacío: se omite el 403 de la carpeta 22."
     }
   ],
   "item": [
@@ -29723,6 +29735,400 @@
                     "exec": [
                       "pm.test('Status 401', () => pm.response.to.have.status(401));",
                       "pm.test('error.code UNAUTHORIZED', () => { const e = pm.response.json().error; pm.expect(e).to.have.property('code', 'UNAUTHORIZED'); pm.expect(e.message).to.be.a('string'); });"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "22 - Agente extractor — visión",
+      "description": "Extractor visual del agente (POST /agente-extractor/vision, regla A). El back reenvía a n8n servidor a servidor; ver Arquitectura/Contratos/22_agente_extractor/POST_vision.md. Los casos 200 (consume créditos de Anthropic) y 403 (necesita TOKEN_CAO_SIN_REGLA_A) se omiten por defecto en el Runner. El 429 va al final y bloquea al usuario de pruebas 1 minuto en /agente-extractor/*.",
+      "item": [
+        {
+          "name": "Analizar fotos (POST /agente-extractor/vision)",
+          "item": [
+            {
+              "name": "401 - Sin token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"Tienda de prueba\",\n  \"category\": \"Categoria de prueba\",\n  \"fixture\": {\n    \"name\": \"Gondola de prueba\",\n    \"width\": 120,\n    \"levels\": 4,\n    \"depth\": 40\n  },\n  \"photos\": [\n    {\n      \"id\": \"f1\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    }\n  ],\n  \"catalog\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Sin token: el middleware rechaza antes de llamar al extractor."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                      "pm.test('error.code = UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "403 - Usuario sin regla A",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"Tienda de prueba\",\n  \"category\": \"Categoria de prueba\",\n  \"fixture\": {\n    \"name\": \"Gondola de prueba\",\n    \"width\": 120,\n    \"levels\": 4,\n    \"depth\": 40\n  },\n  \"photos\": [\n    {\n      \"id\": \"f1\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    }\n  ],\n  \"catalog\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (p. ej. solo PLA009/PLA010) en la variable de colección o de entorno TOKEN_CAO_SIN_REGLA_A (seed manual: copiar el token de ese usuario; no se versiona). Si la variable está vacía, el request se omite."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                      "pm.test('error.code = FORBIDDEN', () => pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "400 - Más de 4 fotos",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"Tienda de prueba\",\n  \"category\": \"Categoria de prueba\",\n  \"fixture\": {\n    \"name\": \"Gondola de prueba\",\n    \"width\": 120,\n    \"levels\": 4,\n    \"depth\": 40\n  },\n  \"photos\": [\n    {\n      \"id\": \"f1\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    },\n    {\n      \"id\": \"f2\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    },\n    {\n      \"id\": \"f3\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    },\n    {\n      \"id\": \"f4\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    },\n    {\n      \"id\": \"f5\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    }\n  ],\n  \"catalog\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('error.code = VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "400 - dataUrl no es imagen (svg)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"Tienda de prueba\",\n  \"category\": \"Categoria de prueba\",\n  \"fixture\": {\n    \"name\": \"Gondola de prueba\",\n    \"width\": 120,\n    \"levels\": 4,\n    \"depth\": 40\n  },\n  \"photos\": [\n    {\n      \"id\": \"f1\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/svg+xml;base64,PHN2Zy8+\"\n    }\n  ],\n  \"catalog\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('error.code = VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));",
+                      "pm.test('El error no repite el dataUrl enviado', () => pm.expect(JSON.stringify(pm.response.json())).to.not.include('data:image/svg+xml;base64,PHN2Zy8+'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "400 - Clave desconocida",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"Tienda de prueba\",\n  \"category\": \"Categoria de prueba\",\n  \"fixture\": {\n    \"name\": \"Gondola de prueba\",\n    \"width\": 120,\n    \"levels\": 4,\n    \"depth\": 40\n  },\n  \"photos\": [\n    {\n      \"id\": \"f1\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    }\n  ],\n  \"catalog\": [],\n  \"extra\": \"no permitida\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                      "pm.test('error.code = VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "200 - Análisis real (manual, consume créditos de Anthropic)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"store\": \"Tienda de prueba\",\n  \"category\": \"Categoria de prueba\",\n  \"fixture\": {\n    \"name\": \"Gondola de prueba\",\n    \"width\": 120,\n    \"levels\": 4,\n    \"depth\": 40\n  },\n  \"photos\": [\n    {\n      \"id\": \"f1\",\n      \"label\": \"Frente\",\n      \"dataUrl\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=\"\n    }\n  ],\n  \"catalog\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Omitido por defecto: llama a n8n y a Anthropic (consume créditos). Para ejecutarlo, poner la variable de colección EJECUTAR_VISION_REAL en true y que el back tenga N8N_VISION_WEBHOOK_URL, N8N_API_KEY y N8N_AUTH_HEADER_NAME configuradas. Con 1 sola foto de 1x1 el modelo puede devolver un resultado vacío o un error declarado; solo se valida la forma."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.collectionVariables.get('EJECUTAR_VISION_REAL') !== 'true') {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Forma del resultado', () => {",
+                      "  const cuerpo = pm.response.json();",
+                      "  pm.expect(cuerpo.fixtureSummary).to.be.a('string');",
+                      "  pm.expect(cuerpo.rows).to.be.an('array');",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "429 - Límite general del agente extractor",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/vision",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "vision"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "El cuerpo es intencionalmente inválido ({}): si el cupo no se agotó responde 400 y nunca llega a n8n (no consume créditos). Bloquea el agente extractor del usuario por 1 minuto (30 solicitudes por minuto en /agente-extractor/*). El pre-request envía 30 cuerpos inválidos (400, no llegan a n8n) para agotar el cupo; por eso es el último request de la carpeta."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const cuerpoInvalido = JSON.stringify({});",
+                      "const peticion = () => new Promise((resolve) => pm.sendRequest({",
+                      "  url: pm.variables.replaceIn('{{HOST}}/api/v1/agente-extractor/vision'),",
+                      "  method: 'POST',",
+                      "  header: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + pm.variables.get('TOKEN_CAO') },",
+                      "  body: { mode: 'raw', raw: cuerpoInvalido },",
+                      "}, () => resolve()));",
+                      "const lote = Array.from({ length: 30 }, peticion);",
+                      "Promise.all(lote);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 429', () => pm.response.to.have.status(429));",
+                      "pm.test('error.code = RATE_LIMITED', () => pm.expect(pm.response.json().error.code).to.eql('RATE_LIMITED'));"
                     ]
                   }
                 }

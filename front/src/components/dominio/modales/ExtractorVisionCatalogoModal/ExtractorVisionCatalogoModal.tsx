@@ -9,9 +9,9 @@ import { useToast } from '../../../../context/ToastContext';
 import { mensajeDeError } from '../../../../utils/errors';
 import type { GondolaListItem } from '../../../../types/gondola';
 import type { ResultadoExtraccionVision } from '../../../../types/extractorVisionCatalogo';
+import { MAX_FOTOS_EXTRACTOR_VISION } from '../../../../utils/topesExtractorVision';
 import './ExtractorVisionCatalogoModal.css';
 
-const MAX_FOTOS = 4;
 
 interface ExtractorVisionCatalogoModalProps {
   subcategorias: string[];
@@ -100,7 +100,7 @@ export function ExtractorVisionCatalogoModal({
   function onAgregarFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const archivo = e.target.files?.[0] ?? null;
     e.target.value = '';
-    if (!archivo || fotos.length >= MAX_FOTOS) return;
+    if (!archivo || fotos.length >= MAX_FOTOS_EXTRACTOR_VISION) return;
     setFotos((actual) => [
       ...actual,
       { id: `foto-${actual.length + 1}`, label: `Foto ${actual.length + 1}`, archivo, previewUrl: URL.createObjectURL(archivo) },
@@ -223,7 +223,7 @@ export function ExtractorVisionCatalogoModal({
     >
       <div className="extractor-vision-catalogo-modal">
         <p className="extractor-vision-catalogo-modal__ayuda">
-          Subí hasta {MAX_FOTOS} fotos del mueble tal cual está en la tienda. El agente compara lo
+          Subí hasta {MAX_FOTOS_EXTRACTOR_VISION} fotos del mueble tal cual está en la tienda. El agente compara lo
           que ve contra el catálogo de las subcategorías de este planograma — no hace falta que se
           vean SKUs ni números de gancho.
         </p>
@@ -246,7 +246,7 @@ export function ExtractorVisionCatalogoModal({
           ))}
         </div>
 
-        {fotos.length < MAX_FOTOS && (
+        {fotos.length < MAX_FOTOS_EXTRACTOR_VISION && (
           <input type="file" accept="image/*" onChange={onAgregarFoto} disabled={analizando} />
         )}
       </div>

@@ -11,7 +11,8 @@ const env = require('../config/env');
 let cliente = null;
 
 function obtenerCliente() {
-  if (!cliente) cliente = new OpenAI({ apiKey: env.openai.apiKey });
+  // H5: timeout y reintentos explícitos para quedar bajo el corte de 230 s de App Service.
+  if (!cliente) cliente = new OpenAI({ apiKey: env.openai.apiKey, timeout: 60_000, maxRetries: 1 });
   return cliente;
 }
 
@@ -167,7 +168,8 @@ async function completarConArchivo({ instrucciones, texto, archivoBase64, nombre
         type: 'json_schema',
         json_schema: { name: jsonSchema.name, schema: jsonSchema.schema, strict: true },
       },
-    });
+    // PDF con gpt-5: puede tardar minutos; un reintento superaría los 230 s de App Service.
+    }, { timeout: 200_000, maxRetries: 0 });
   } catch (err) {
     throw errorServicioNoDisponible('No se pudo conectar con OpenAI', err);
   }

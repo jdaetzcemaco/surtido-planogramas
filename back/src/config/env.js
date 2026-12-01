@@ -62,6 +62,14 @@ module.exports = {
     razonamientoPdf:    process.env.OPENAI_REASONING_PDF || 'medium',
   },
 
+  // n8n — flujo de extracción visual (Claude Vision). El back llama al webhook servidor a servidor
+  // con Header Auth; la URL y la clave nunca llegan al front (SIP-09).
+  n8n: {
+    visionWebhookUrl: process.env.N8N_VISION_WEBHOOK_URL,
+    apiKey:           process.env.N8N_API_KEY,
+    headerNombre:     process.env.N8N_AUTH_HEADER_NAME,
+  },
+
   // Soporte de pruebas Postman (POST /pruebas/fixtures y /pruebas/limpieza). Solo se monta con
   // PRUEBAS_HABILITADAS=true y nunca con NODE_ENV=production (ver routes/index.js).
   pruebas: {

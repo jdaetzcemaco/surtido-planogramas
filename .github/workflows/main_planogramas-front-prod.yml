@@ -5,7 +5,6 @@
 # Requiere:
 #   - Secret   AZURE_STATIC_WEB_APPS_API_TOKEN  (token de despliegue del recurso Static Web App)
 #   - Variable VITE_API_URL                      (ej. https://planogramas-api-prod-....azurewebsites.net/api/v1)
-#   - Variable VITE_N8N_VISION_WEBHOOK_URL       (opcional, webhook n8n del extractor visual)
 
 name: Build and deploy front to Azure Static Web Apps
 
@@ -40,7 +39,6 @@ jobs:
         working-directory: front
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_N8N_VISION_WEBHOOK_URL: ${{ vars.VITE_N8N_VISION_WEBHOOK_URL }}
         run: |
           npm ci
           npm test

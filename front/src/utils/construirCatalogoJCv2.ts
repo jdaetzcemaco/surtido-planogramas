@@ -1,6 +1,7 @@
 import { catalogoService } from '../services/catalogo.service';
 import type { ProductoCatalogo } from '../types/catalogo';
 import type { ProductoCatalogoJCv2 } from '../types/extractorJCv2';
+import { MAX_ITEMS_CATALOGO_VISION } from './topesExtractorVision';
 
 // Mismo techo de paginación que construirCatalogoVision.
 const TAMANO_PAGINA = 50;
@@ -49,5 +50,5 @@ export async function construirCatalogoJCv2(subcategorias: string[]): Promise<Pr
   for (const producto of lotesPorSubcategoria.flat()) {
     porSku.set(producto.sku, producto);
   }
-  return [...porSku.values()].map(aProductoJCv2);
+  return [...porSku.values()].slice(0, MAX_ITEMS_CATALOGO_VISION).map(aProductoJCv2);
 }

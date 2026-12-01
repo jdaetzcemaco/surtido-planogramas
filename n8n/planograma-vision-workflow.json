@@ -6,9 +6,11 @@
         "httpMethod": "POST",
         "path": "planograma-vision",
         "responseMode": "responseNode",
-        "options": {
-          "allowedOrigins": "*"
-        }
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "name": "Header Auth SIP" }
       },
       "id": "a1000000-0000-4000-8000-000000000001",
       "name": "Webhook Planograma",
@@ -72,13 +74,7 @@
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json) }}",
-        "options": {
-          "responseHeaders": {
-            "entries": [
-              { "name": "Access-Control-Allow-Origin", "value": "*" }
-            ]
-          }
-        }
+        "options": {}
       },
       "id": "a1000000-0000-4000-8000-000000000005",
       "name": "Responder a la app",

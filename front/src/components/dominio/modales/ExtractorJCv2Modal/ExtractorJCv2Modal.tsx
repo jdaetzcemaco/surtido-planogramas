@@ -6,11 +6,12 @@ import { extractorJCv2Service } from '../../../../services/extractorJCv2.service
 import { construirCatalogoJCv2 } from '../../../../utils/construirCatalogoJCv2';
 import { redimensionarImagenABase64 } from '../../../../utils/imagenRedimensionar';
 import { useToast } from '../../../../context/ToastContext';
+import { mensajeDeError } from '../../../../utils/errors';
 import type { GondolaListItem } from '../../../../types/gondola';
 import type { ResultadoExtraccionJCv2 } from '../../../../types/extractorJCv2';
+import { MAX_FOTOS_EXTRACTOR_VISION } from '../../../../utils/topesExtractorVision';
 import './ExtractorJCv2Modal.css';
 
-const MAX_FOTOS = 4;
 
 interface ExtractorJCv2ModalProps {
   subcategorias: string[];
@@ -51,7 +52,7 @@ export function ExtractorJCv2Modal({
   function onAgregarFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const archivo = e.target.files?.[0] ?? null;
     e.target.value = '';
-    if (!archivo || fotos.length >= MAX_FOTOS) return;
+    if (!archivo || fotos.length >= MAX_FOTOS_EXTRACTOR_VISION) return;
     setFotos((actual) => [
       ...actual,
       {
@@ -122,8 +123,7 @@ export function ExtractorJCv2Modal({
       }
       setResultado(respuesta);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'No se pudo completar la extracción JC V2';
-      mostrarToast(msg, 'error');
+      mostrarToast(mensajeDeError(err, 'No se pudo completar la extracción JC V2'), 'error');
     } finally {
       setAnalizando(false);
       setFaseTexto('');
@@ -167,7 +167,7 @@ export function ExtractorJCv2Modal({
     >
       <div className="extractor-jcv2-modal">
         <p className="extractor-jcv2-modal__ayuda">
-          Subí hasta {MAX_FOTOS} fotos del mueble. El agente compara visualmente cada producto
+          Subí hasta {MAX_FOTOS_EXTRACTOR_VISION} fotos del mueble. El agente compara visualmente cada producto
           contra las imágenes de referencia del catálogo Cemaco. Los resultados se insertan
           directamente — SKUs confirmados como posiciones normales, sin match como{' '}
           <strong>PENDIENTE</strong> para asignar desde el editor.
@@ -199,7 +199,7 @@ export function ExtractorJCv2Modal({
           ))}
         </div>
 
-        {fotos.length < MAX_FOTOS && (
+        {fotos.length < MAX_FOTOS_EXTRACTOR_VISION && (
           <input type="file" accept="image/*" onChange={onAgregarFoto} disabled={analizando} />
         )}
       </div>
