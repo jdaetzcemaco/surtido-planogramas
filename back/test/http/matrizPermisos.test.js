@@ -8,7 +8,7 @@ const path = require('node:path');
 process.env.CAO_BASE_URL = process.env.CAO_BASE_URL || 'http://cao.test';
 
 const SRC = path.join(__dirname, '../../src');
-const accesos = { bd: 0, cati: 0, blob: 0 };
+const accesos = { bd: 0, cati: 0, blob: 0, n8n: 0 };
 let contando = false;
 
 function crearStub(clave) {
@@ -55,6 +55,7 @@ reemplazarModulo('infrastructure/cao/caoAuthClient.js', {
 reemplazarModulo('infrastructure/db/connection.js', crearStub('bd'));
 reemplazarModulo('infrastructure/cati/catiClient.js', crearStub('cati'));
 reemplazarModulo('infrastructure/storage/blobClient.js', crearStub('blob'));
+reemplazarModulo('infrastructure/n8n/n8nVisionClient.js', crearStub('n8n'));
 
 const app = require('../../src/infrastructure/http/app');
 
@@ -87,7 +88,7 @@ const PROHIBIDAS_TIENDA = [
   ['POST', '/versiones/1/gondolas'], ['POST', '/versiones/1/importar-layout'],
   ['POST', '/asignaciones/ediciones'], ['POST', '/tiendas'], ['PATCH', '/tiendas/1'],
   ['DELETE', '/adjuntos/1'], ['POST', '/versiones/1/adjuntos/subida'],
-  ['PATCH', '/catalog/productos/X/dimensiones'], ['POST', '/agente-extractor/imagen'],
+  ['PATCH', '/catalog/productos/X/dimensiones'], ['POST', '/agente-extractor/imagen'], ['POST', '/agente-extractor/vision'],
   ['POST', '/voz/tts'], ['PATCH', '/posiciones/1/asignar-sku'], ['POST', '/accesorios'],
   ['GET', '/planogramas'], ['GET', '/versiones/1'], ['GET', '/versiones/1/estructura'],
   ['GET', '/asignaciones'], ['GET', '/implementacion/versiones'], ['GET', '/catalog/productos'],
@@ -108,14 +109,14 @@ test('matriz de permisos por HTTP', async (t) => {
   let prohibidos = 0;
 
   async function verificar(token, metodo, ruta, esperado) {
-    const antes = accesos.bd + accesos.cati + accesos.blob;
+    const antes = accesos.bd + accesos.cati + accesos.blob + accesos.n8n;
     const status = await llamar(metodo, ruta, token);
     const etiqueta = `${token} ${metodo} ${ruta}`;
     const cumple = esperado === 'pasa' ? ![401, 403, 404].includes(status) : status === esperado;
     if (!cumple) fallos.push(`${etiqueta}: esperado ${esperado}, recibido ${status}`);
     if (esperado === 403 || esperado === 401) {
       if (esperado === 403) prohibidos++;
-      if (accesos.bd + accesos.cati + accesos.blob !== antes) fallos.push(`${etiqueta}: tocó BD/CATI/Blob`);
+      if (accesos.bd + accesos.cati + accesos.blob + accesos.n8n !== antes) fallos.push(`${etiqueta}: tocó BD/CATI/Blob/n8n`);
     }
   }
 
@@ -139,6 +140,9 @@ test('matriz de permisos por HTTP', async (t) => {
     await verificar('soloPLA009', 'POST', '/implementacion/productos/exportar', 403);
     await verificar('noexiste', 'POST', '/implementacion/productos/exportar', 401);
     await verificar('noexiste', 'GET', '/implementacion/productos?versionIds=1', 401);
+    // Extractor visual: sin sesión 401; el analista llega a la validación (400, no 404) y no toca n8n.
+    await verificar('noexiste', 'POST', '/agente-extractor/vision', 401);
+    await verificar('analista', 'POST', '/agente-extractor/vision', 'pasa');
     await verificar('sinIdentidad', 'POST', '/tiendas/1/versiones/1/evidencias', 401);
     await verificar('sinIdentidad', 'GET', '/auth/sesion', 401);
   } finally {
@@ -161,5 +165,21 @@ test('exportación por planograma: cuerpo > 512 kb → 413 con la forma de error
   });
   assert.equal(res.status, 413);
   const json = await res.json();
+  assert.ok(json.error.code && json.error.message);
+});
+
+test('extractor visual: 9 MB inválido → 400 corto; 13 MB → 413', async () => {
+  const enviar = (cuerpo) => fetch(`${base}/agente-extractor/vision`, {
+    method: 'POST', headers: { Authorization: 'Bearer analista', 'Content-Type': 'application/json' }, body: cuerpo,
+  });
+  const corto = await enviar(JSON.stringify({ photos: [{ id: 'a', label: '', dataUrl: 'x'.repeat(9_000_000) }] }));
+  assert.equal(corto.status, 400);
+  const texto = await corto.text();
+  assert.ok(texto.length < 2048, `respuesta de ${texto.length} caracteres`);
+  assert.ok(!texto.includes('xxxx'));
+
+  const grande = await enviar(JSON.stringify({ photos: [{ id: 'a', label: '', dataUrl: 'x'.repeat(13_000_000) }] }));
+  assert.equal(grande.status, 413);
+  const json = await grande.json();
   assert.ok(json.error.code && json.error.message);
 });

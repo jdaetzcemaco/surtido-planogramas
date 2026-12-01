@@ -1,6 +1,7 @@
 import { catalogoService } from '../services/catalogo.service';
 import type { ProductoCatalogo } from '../types/catalogo';
 import type { ProductoCatalogoVision } from '../types/extractorVisionCatalogo';
+import { MAX_ITEMS_CATALOGO_VISION } from './topesExtractorVision';
 
 // Techo de paginación del backend para /catalog/productos/buscar (ver Joi en catalogo.controller.js).
 const TAMANO_PAGINA = 50;
@@ -74,5 +75,6 @@ export async function construirCatalogoVision(subcategorias: string[]): Promise<
   for (const producto of lotesPorSubcategoria.flat()) {
     porSku.set(producto.sku, producto);
   }
-  return enLotes([...porSku.values()], CONCURRENCIA_FICHA_TECNICA, aProductoVision);
+  // Tope del back (mismo orden que el slice que hacía n8n): evita pedir fichas de SKU que no se enviarán.
+  return enLotes([...porSku.values()].slice(0, MAX_ITEMS_CATALOGO_VISION), CONCURRENCIA_FICHA_TECNICA, aProductoVision);
 }

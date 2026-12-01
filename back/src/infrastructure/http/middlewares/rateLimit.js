@@ -1,6 +1,6 @@
 /**
  * rateLimit.js
- * Limitadores de peticiones por IP (voz) y por usuario (consolidado y productos por planograma). Responden con la forma estándar { error: { code, message } }.
+ * Limitadores de peticiones por IP (voz) y por usuario (consolidado, productos por planograma y agente extractor). Responden con la forma estándar { error: { code, message } }.
  */
 
 const { rateLimit } = require('express-rate-limit');
@@ -65,6 +65,17 @@ const productosPorVersionLimiter = crearLimiterPorUsuario({
   windowMs: 60 * 1000, limit: 60, mensaje: 'Demasiadas solicitudes, intenta de nuevo en unos segundos',
 });
 
+// Agente extractor (H6): cada llamada consume créditos de OpenAI o Anthropic. General para todo
+// /agente-extractor/* y uno más estricto para /vision (cada análisis es una llamada a Claude Opus).
+const agenteExtractorLimiter = crearLimiterPorUsuario({
+  windowMs: 60 * 1000, limit: 30, mensaje: 'Demasiadas solicitudes, intenta de nuevo en unos segundos',
+});
+const visionLimiter = crearLimiterPorUsuario({
+  windowMs: 5 * 60 * 1000, limit: 10,
+  mensaje: 'Alcanzaste el límite de análisis visuales (10 cada 5 minutos); espera unos minutos e inténtalo de nuevo',
+});
+
 module.exports = {
-  vozLimiter, exportacionLimiter, consolidadoLimiter, exportacionPorVersionLimiter, productosPorVersionLimiter, crearLimiterPorUsuario,
+  vozLimiter, exportacionLimiter, consolidadoLimiter, exportacionPorVersionLimiter, productosPorVersionLimiter,
+  agenteExtractorLimiter, visionLimiter, crearLimiterPorUsuario,
 };

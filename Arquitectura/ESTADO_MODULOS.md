@@ -162,7 +162,14 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
     `DescargarProductosVersionModal`, `domain/implementacion/descargaPorVersion.ts` (con pruebas), `ui/IconoDescarga`
     (compartido con el Consolidado). En vista extendida la barra de filtros se oculta sin chips compactos (DT-80).
 - **Implementado, sin carpeta Postman todavía**: `adjuntos` (13, CRUD sobre Azure Blob) y
-  `agente-extractor`.
+  `agente-extractor` (salvo `/vision`, que sí la tiene: carpeta 22).
+- **Extractor visual (`POST /agente-extractor/vision`, SIP-09, 2026-12-01)**: Visión catálogo, JC V2 y Lienzo llaman al back, no a n8n.
+  El cliente del webhook está en `infrastructure/n8n/n8nVisionClient.js` (https obligatorio, Header Auth, `redirect: 'error'`,
+  timeout de 180 s, respuesta validada con `schemaRespuestaVision`; toda falla es 503/504 sin filtrar URL ni clave). Los topes
+  de la solicitud viven en `application/agenteExtractor/extractorVision.schemas.js` (back) y `front/src/utils/topesExtractorVision.ts`
+  (front, que recorta antes de enviar) y **deben coincidir**. Limitadores por usuario en `rateLimit.js` (`agenteExtractorLimiter`,
+  `visionLimiter`). Contrato: `Contratos/22_agente_extractor/POST_vision.md`. Variables del back: `N8N_VISION_WEBHOOK_URL`,
+  `N8N_API_KEY`, `N8N_AUTH_HEADER_NAME`.
 - **Autor de la carga (adjuntos 13 y evidencias 17, 2026-10-16, migración 018)**: ambas tablas guardan
   `subido_por` (número de empleado, el `user` de CAO) y `subido_por_nombre` (nvarchar 150, NULL en filas anteriores).
   - Regla única en `domain/compartido/autor.js` (`normalizarAutor`): sanea y recorta el nombre, no transforma el

@@ -179,6 +179,7 @@ reinicia la app y no requiere redeploy.
 | `CAO_BASE_URL`, `CAO_COD_MODULO` | Validación del token de usuario (CAO, `/auth/validar_token`) y renovación de su sesión (`/auth/keepalive`). `CAO_COD_MODULO` debe ser `PLANOGRAMA` (de él salen los permisos PLA001–PLA010); ver el orden obligatorio abajo. |
 | `CATI_BASE_URL`, `CATI_API_KEY` | Catálogo y jerarquía. |
 | `OPENIA_TOKEN`, `OPENAI_MODEL` | Agentes de `back/src/agents/`. |
+| `N8N_VISION_WEBHOOK_URL`, `N8N_API_KEY`, `N8N_AUTH_HEADER_NAME` | Extractor visual (`POST /agente-extractor/vision`): URL https del webhook de n8n (sensible), secreto del Header Auth y nombre del header (`SIP`). **Desplegar el back con estas variables antes o junto con el front**: sin ellas el extractor responde 503. Estado: **DEV configurado (2026-12-01)**; PROD pendiente. Futuro: Key Vault (DT-86). |
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_ADJUNTOS` | Adjuntos en Azure Blob. La connection string debe incluir `AccountKey`: con ella el backend firma las URLs SAS de subida y descarga de adjuntos. |
 | `PRUEBAS_HABILITADAS` | `true` solo en DEV: monta `/pruebas/fixtures` y `/pruebas/limpieza` para la colección Postman. En prod no se define (y con `NODE_ENV=production` no se monta aunque esté). |
 
@@ -242,8 +243,8 @@ workflow** del front (`workflow_dispatch`).
 
 | Ambiente | Secret | Variables |
 |---|---|---|
-| DEV | `AZURE_STATIC_WEB_APPS_API_TOKEN_DEV` | `VITE_API_URL_DEV`, `VITE_N8N_VISION_WEBHOOK_URL` |
-| PROD | `AZURE_STATIC_WEB_APPS_API_TOKEN` | `VITE_API_URL`, `VITE_N8N_VISION_WEBHOOK_URL` |
+| DEV | `AZURE_STATIC_WEB_APPS_API_TOKEN_DEV` | `VITE_API_URL_DEV` |
+| PROD | `AZURE_STATIC_WEB_APPS_API_TOKEN` | `VITE_API_URL` |
 
 Los workflows del backend se autentican en Azure con OIDC (secrets `AZUREAPPSERVICE_*`). La
 identidad necesita una credencial federada por rama (`refs/heads/develop` y `refs/heads/main`).
