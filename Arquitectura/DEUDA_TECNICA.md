@@ -20,7 +20,7 @@ aquí en la etapa de cierre.
 | DT-04 | Sin tokens de escala tipográfica ni de espaciado | Media | front | 2026-10-12 · configuración de `/desarrollo` | Abierta |
 | DT-05 | 26 errores de stylelint preexistentes y `npm run lint` no corre en CI | Media | front · CI | 2026-10-12 · configuración de `/desarrollo` | Abierta |
 | DT-06 | Cobertura de pruebas mínima: sin pruebas del resto de entidades, casos de uso ni integración HTTP/BD | Media | back · front | 2026-10-12 · configuración de `/desarrollo` | Abierta |
-| DT-07 | `adjuntos` (13) y `agente-extractor` sin carpeta de pruebas Postman | Media | back | 2026-10-12 · `CLAUDE.md` | Abierta |
+| DT-07 | `adjuntos` (13) y `agente-extractor` (salvo `/vision`, que ya tiene Postman; faltan `mensaje`, `imagen`, `facings` y `pdf-planograma`) sin carpeta de pruebas Postman | Media | back | 2026-10-12 · `CLAUDE.md` | Abierta |
 | DT-08 | Estado de migraciones de PROD sin verificar | Alta | BD | 2026-10-12 · `CLAUDE.md` | Resuelta (2026-10-16: PROD verificado y en `017_indices_consolidado.js`, aplicada con `npm run migrate:prod`) |
 | DT-09 | El workflow de API PROD instala devDependencies y usa `actions/setup-node@v3` (DEV usa `--omit=dev` y v4) | Baja | CI | 2026-10-12 · configuración de `/desarrollo` | Abierta |
 | DT-10 | Sin filtro por tienda del usuario en los endpoints I | Alta | back · front | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
@@ -29,7 +29,7 @@ aquí en la etapa de cierre.
 | DT-13 | Nombre provisional del perfil de tienda (`TIENDA-EST`) | Baja | back · docs | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
 | DT-14 | La revocación de permisos tarda hasta 2 min (caché de CAO) | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta (aceptada) |
 | DT-15 | `fetch` a CAO sin timeout y `details` del 503 con `causa.message` | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
-| DT-16 | `express.json` (8 MB / 21 MB) corre antes de la autenticación | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
+| DT-16 | `express.json` (8 MB / 12 MB de `/vision` / 21 MB) corre antes de la autenticación | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
 | DT-17 | Las consultas de lectura que fallan (403, 500) se muestran como lista vacía sin mensaje | Media | front | 2026-10-15 · revisión en navegador de `2026-10-12-permisos-cao` | Abierta |
 | DT-18 | A 1024 px de ancho el `AppTopbar` del analista desborda y aparece scroll horizontal | Baja | front | 2026-10-15 · revisión en navegador de `2026-10-12-permisos-cao` | Abierta |
 | DT-19 | Postman sin sub-carpeta de 403 con `TOKEN_CAO_TIENDA` | Baja | back · pruebas | 2026-10-15 · plan `2026-10-12-permisos-cao` (T15) | Abierta |
@@ -94,6 +94,12 @@ aquí en la etapa de cierre.
 | DT-78 | Postman sin escenario 422 `PIVOTE_NO_APLICABLE`: falta un Setup con dos versiones del mismo planograma, tipo y estado | Baja | docs | 2026-10-19 · `04_implementacion.md` del plan `2026-10-19-productos-planograma-filtros-descarga` | Abierta |
 | DT-79 | Filtro de jerarquía CATI (Área › Departamento) oculto en Productos por planograma (`MOSTRAR_FILTRO_JERARQUIA = false`): reactivarlo o eliminar el código muerto | Baja | front · back | 2026-10-19 · ronda 3 de `04_implementacion.md` del plan `2026-10-19-productos-planograma-filtros-descarga` | Abierta |
 | DT-80 | La vista extendida de Productos por planograma no tiene el modo compacto con chips (`ResumenFiltrosCompacto`): la barra completa se oculta | Baja | front | 2026-10-19 · ronda 2 de `04_implementacion.md` del plan `2026-10-19-productos-planograma-filtros-descarga` | Abierta |
+| DT-81 | Limitadores del agente extractor en memoria del proceso: con varias instancias de App Service el cupo es por instancia | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-82 | Sin tope de solicitudes simultáneas por usuario en `/agente-extractor/vision` | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-83 | Sin cancelación encadenada en `/vision`: si el usuario cierra el modal, el back sigue esperando a n8n y Anthropic cobra | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-84 | Timeouts de CAO/CATI sin `AbortSignal.timeout` uniforme (resto de H5; `catiClient` solo lo aplica con `timeoutMs`) | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-85 | `ENDPOINTS.md` y `Contratos/` no documentan `mensaje`, `imagen`, `facings` ni `pdf-planograma` de `agente-extractor` | Baja | docs | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-86 | `N8N_API_KEY` (y demás secretos del back) en App Settings en texto; mover a Azure Key Vault con referencias `@Microsoft.KeyVault(...)` | Baja | infra | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 
 ## Detalle
 
@@ -129,7 +135,7 @@ con `req.usuario.tiendas`.
 ### DT-11 — Acciones con la regla transitoria A
 Solicitar a IT CAO permisos para: archivar planograma; promover, archivar y guardar (cambio de
 estado) de versión; gestionar adjuntos; gestionar accesorios; editar dimensiones de producto; agente
-extractor (foto/PDF/IA); voz; Consolidado Tiendas (+3 rutas `/consolidado/*`; la descarga usa el mismo permiso que la
+extractor (foto/PDF/IA, incluido `/vision`, que nace con la regla A); voz; Consolidado Tiendas (+3 rutas `/consolidado/*`; la descarga usa el mismo permiso que la
 vista, decisión D1 revisable del plan `2026-10-15-consolidado-tiendas`). Mientras tanto un perfil con un subconjunto de PLA001–PLA008 queda
 fuera de todas las vistas de analista, y cualquier perfil con los 8 puede archivar/promover. Al
 llegar los códigos: reemplazar A en la ruta, en `matrizPermisos.test.js`, en `puede(...)` del front y
@@ -158,7 +164,7 @@ TTL de 2 min del caché por token en `caoAuthClient`; el keepalive no refresca p
 colgado el request. Preexistente.
 
 ### DT-16 — Parseo de body antes de autenticar
-`app.js`: `express.json` (8 MB / 21 MB) corre antes de la autenticación; un cliente sin token fuerza
+`app.js`: `express.json` (8 MB / 12 MB de `/vision` / 21 MB) corre antes de la autenticación; un cliente sin token fuerza
 el parseo de cuerpos grandes. Preexistente.
 
 ### DT-17 — Errores de lectura se ven como lista vacía
@@ -481,3 +487,11 @@ reactivar (cambiar la constante) o eliminar el código muerto (constante, estado
 ### DT-80 — Vista extendida sin resumen compacto de filtros
 En Productos por planograma la barra de filtros se oculta en vista extendida; el Consolidado muestra `ResumenFiltrosCompacto`
 con chips. Replicarlo en `ProductosVersiones` cuando se use `filtrosExtra`.
+
+### DT-81 a DT-86 — Extractor visual (SIP-09)
+- **DT-81**: `rateLimit.js` guarda los contadores en memoria; con escalado a varias instancias el cupo es por instancia.
+- **DT-82**: los modales deshabilitan el botón mientras analizan y el limitador de 10 cada 5 min acota el costo; no hay tope de simultáneas por usuario.
+- **DT-83**: al cerrar el modal no se cancela la llamada a n8n; el análisis ya pagado se pierde.
+- **DT-84**: `caoAuthClient` y `catiClient` no aplican un timeout uniforme (parte restante de H5).
+- **DT-85**: documentar en `ENDPOINTS.md` y `Contratos/22_agente_extractor/` los otros endpoints del agente extractor.
+- **DT-86**: decisión de David (2026-12-01): las variables de n8n se cargaron como App Settings en DEV; luego se pasarán a Key Vault (referencias desde App Settings, identidad administrada del App Service). Lo coordina infraestructura.

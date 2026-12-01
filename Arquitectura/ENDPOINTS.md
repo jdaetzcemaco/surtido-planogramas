@@ -283,6 +283,14 @@ Vista de solo lectura del analista (Productos → Por tienda): todas las combina
 
 ---
 
+## 22. Agente extractor — visión
+
+| Método | Ruta | Actor | Permiso | CU | Descripción |
+|--------|------|-------|---------|----|-------------|
+| `POST` | `/agente-extractor/vision` | Analista | A | — | Analiza fotos de un mueble contra el catálogo y devuelve filas/facings detectados. El back reenvía a n8n (Claude Vision) servidor a servidor; limitado por usuario (30/min general, 10 cada 5 min). Contrato: `Contratos/22_agente_extractor/POST_vision.md`. |
+
+---
+
 ## Notas generales de diseño
 
 - **Autenticación**: todos los endpoints (salvo `/health`) requieren el JWT de usuario emitido por CAO. El header es `Authorization: Bearer {token}`. El backend lo valida con `GET {CAO_BASE_URL}/auth/validar_token` y, sin esperar, renueva la sesión en CAO con `POST {CAO_BASE_URL}/auth/keepalive` (máximo uno por token cada 60 s; nunca bloquea el request).
