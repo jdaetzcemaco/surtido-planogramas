@@ -5,8 +5,6 @@ import type {
   PromoverAPilotoResultado,
   PromoverAPublicadoResultado,
   SimulacionPublicacion,
-  TiendaResumen,
-  TiendasDeVersion,
   Version,
   VersionListItem,
 } from '../types/version';
@@ -38,11 +36,4 @@ export const versionesService = {
   simularPublicacion: (id: number) => httpClient.get<SimulacionPublicacion>(`/versiones/${id}/publicacion/simular`),
 
   archivar: (id: number) => httpClient.post<Version>(`/versiones/${id}/archivar`),
-
-  obtenerTiendas: (id: number) => httpClient.get<TiendasDeVersion>(`/versiones/${id}/tiendas`),
-
-  reemplazarTiendas: (id: number, tiendaIds: number[]) =>
-    httpClient
-      .put<{ versionId: number; tiendas: TiendaResumen[] }>(`/versiones/${id}/tiendas`, { tiendaIds })
-      .then((r) => r.tiendas),
 };

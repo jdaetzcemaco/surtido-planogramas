@@ -3858,9 +3858,9 @@
               "response": []
             },
             {
-              "name": "200 - Quitar todas las tiendas del piloto (setup)",
+              "name": "201 - Quitar la tienda del piloto vía asignaciones (setup)",
               "request": {
-                "method": "PUT",
+                "method": "POST",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -3868,21 +3868,20 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdPilotoSinTiendas}}/tiendas",
+                  "raw": "{{HOST}}/api/v1/asignaciones/ediciones",
                   "host": [
                     "{{HOST}}"
                   ],
                   "path": [
                     "api",
                     "v1",
-                    "versiones",
-                    "{{versionIdPilotoSinTiendas}}",
-                    "tiendas"
+                    "asignaciones",
+                    "ediciones"
                   ]
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"tiendaIds\": []\n}",
+                  "raw": "{\n  \"cambios\": [\n    {\n      \"planogramaId\": {{planogramaIdPilotoSinTiendas}},\n      \"tiendaId\": {{tiendaIdExistente}},\n      \"versionId\": null\n    }\n  ],\n  \"motivo\": \"Setup: piloto sin tiendas\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3896,8 +3895,8 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('Piloto sin tiendas', () => pm.expect(pm.response.json().tiendas).to.have.lengthOf(0));"
+                      "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                      "pm.test('Un cambio aplicado', () => pm.expect(pm.response.json().cambios).to.eql(1));"
                     ]
                   }
                 }
@@ -5538,6 +5537,100 @@
           "name": "Promover version (POST /versiones/:id/promover)",
           "item": [
             {
+              "name": "422 - tienda inexistente en tiendaIds",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdPromover}}/promover",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "versiones",
+                    "{{versionIdPromover}}",
+                    "promover"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estadoDestino\": \"piloto\",\n  \"tiendaIds\": [\n    2147483647\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                      "pm.test('UNPROCESSABLE con los ids inactivos o inexistentes', () => { const e = pm.response.json().error; pm.expect(e.code).to.eql('UNPROCESSABLE'); pm.expect(e.details.tiendaIds).to.eql([2147483647]); });"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "400 - tiendaIds con duplicados",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdPromover}}/promover",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "versiones",
+                    "{{versionIdPromover}}",
+                    "promover"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"estadoDestino\": \"piloto\",\n  \"tiendaIds\": [\n    {{tiendaIdExistente}},\n    {{tiendaIdExistente}}\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                      "pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
               "name": "200 - Promover a piloto",
               "request": {
                 "method": "POST",
@@ -6355,247 +6448,6 @@
                     "exec": [
                       "pm.test('Status 404', () => pm.response.to.have.status(404));",
                       "pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');"
-                    ]
-                  }
-                }
-              ],
-              "response": []
-            }
-          ]
-        },
-        {
-          "name": "Reemplazar tiendas de version (PUT /versiones/:id/tiendas)",
-          "item": [
-            {
-              "name": "200 - Asignar tienda a la version",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{HOST}}/api/v1/versiones/{{versionId}}/tiendas",
-                  "host": [
-                    "{{HOST}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "versiones",
-                    "{{versionId}}",
-                    "tiendas"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tiendaIds\": [\n    {{tiendaIdExistente}}\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                      "pm.expect(pm.response.json().tiendas).to.be.an('array').with.lengthOf(1);"
-                    ]
-                  }
-                }
-              ],
-              "response": []
-            },
-            {
-              "name": "200 - Desasignar todas las tiendas (array vacio)",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{HOST}}/api/v1/versiones/{{versionId}}/tiendas",
-                  "host": [
-                    "{{HOST}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "versiones",
-                    "{{versionId}}",
-                    "tiendas"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tiendaIds\": []\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "description": "Corre despues del escenario anterior -- confirma que enviar un array vacio desasigna todas las tiendas."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                      "pm.expect(pm.response.json().tiendas).to.be.an('array').that.is.empty;"
-                    ]
-                  }
-                }
-              ],
-              "response": []
-            },
-            {
-              "name": "400 - tiendaIds no es un array",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{HOST}}/api/v1/versiones/{{versionId}}/tiendas",
-                  "host": [
-                    "{{HOST}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "versiones",
-                    "{{versionId}}",
-                    "tiendas"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tiendaIds\": \"no-es-array\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                      "pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');"
-                    ]
-                  }
-                }
-              ],
-              "response": []
-            },
-            {
-              "name": "404 - version no encontrada",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdInexistente}}/tiendas",
-                  "host": [
-                    "{{HOST}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "versiones",
-                    "{{versionIdInexistente}}",
-                    "tiendas"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tiendaIds\": [\n    {{tiendaIdExistente}}\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 404', () => pm.response.to.have.status(404));",
-                      "pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');"
-                    ]
-                  }
-                }
-              ],
-              "response": []
-            },
-            {
-              "name": "422 - version archivada",
-              "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "url": {
-                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdArchivada}}/tiendas",
-                  "host": [
-                    "{{HOST}}"
-                  ],
-                  "path": [
-                    "api",
-                    "v1",
-                    "versiones",
-                    "{{versionIdArchivada}}",
-                    "tiendas"
-                  ]
-                },
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tiendaIds\": [\n    {{tiendaIdExistente}}\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Status 422', () => pm.response.to.have.status(422));",
-                      "pm.expect(pm.response.json().error.code).to.eql('UNPROCESSABLE');"
                     ]
                   }
                 }
@@ -22420,6 +22272,158 @@
                     "exec": [
                       "pm.test('Status 401', () => pm.response.to.have.status(401));",
                       "pm.test('error.code UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Adjuntos con regla I (GET /versiones/:id/adjuntos)",
+          "item": [
+            {
+              "name": "404 - versión en borrador",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdImplementacionNoAsignada}}/adjuntos",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "versiones",
+                    "{{versionIdImplementacionNoAsignada}}",
+                    "adjuntos"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Una versión que no es piloto/publicada responde 404 en observar y en bloquear."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404 (cualquier FILTRO_TIENDA)', () => pm.response.to.have.status(404));",
+                      "pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "404 (bloquear) / 200 (observar) - versión de otra tienda",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdImplementacion}}/adjuntos",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "versiones",
+                    "{{versionIdImplementacion}}",
+                    "adjuntos"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> 200."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));",
+                      "else pm.test('es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "200 - analista lista adjuntos de una versión en borrador",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/versiones/{{versionIdImplementacionNoAsignada}}/adjuntos",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "versiones",
+                    "{{versionIdImplementacionNoAsignada}}",
+                    "adjuntos"
+                  ]
+                },
+                "description": "Regla A (token normal de la colección): el analista sigue listando adjuntos de cualquier estado."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
                     ]
                   }
                 }

@@ -5,7 +5,9 @@
 
 const db = require('../db/connection');
 const { ESTADOS } = require('../../domain/version/version.entity');
-const { ORIGENES, esMontable, calcularAccion } = require('../../domain/asignacion/asignacion.entity');
+const { ORIGENES, ESTADOS_MONTABLES, calcularAccion } = require('../../domain/asignacion/asignacion.entity');
+const { ESTADOS: ESTADOS_TIENDA } = require('../../domain/tienda/tienda.entity');
+const { tiendasDeEspeciales } = require('./tiendasEspeciales');
 const { versionesMontadas, montar, registrarEdicion } = require('./asignacionTx');
 
 const TABLA_VERSION            = 'PlanogramaVersion';
@@ -476,60 +478,26 @@ async function listarTiendas(id) {
   return { asignadas, disponibles };
 }
 
-// ─── reemplazarTiendas ───────────────────────────────────────────────────────
+// ─── Consultas para adjuntos y promoción a piloto (SIP-08) ───────────────────
 
-// Para versiones publicadas o en piloto aplica la regla "una tienda monta una sola versión por
-// planograma" (las tiendas agregadas desmontan la que tenían) y audita cada cambio. Para el
-// resto de estados la lista de tiendas es solo informativa y se reemplaza tal cual.
-async function reemplazarTiendas(id, tiendaIds, usuario) {
-  let tiendasValidas = [];
-  let ignorados       = [];
+// Códigos de las tiendas activas donde la versión está montada (solo si es piloto/publicada).
+async function listarCodigosTiendasVigentes(versionId) {
+  return db(TABLA_VERSION_TIENDA)
+    .join(TABLA_VERSION, `${TABLA_VERSION}.id`, `${TABLA_VERSION_TIENDA}.planograma_version_id`)
+    .join(TABLA_TIENDA, `${TABLA_TIENDA}.id`, `${TABLA_VERSION_TIENDA}.tienda_id`)
+    .where(`${TABLA_VERSION_TIENDA}.planograma_version_id`, versionId)
+    .whereIn(`${TABLA_VERSION}.estado`, ESTADOS_MONTABLES)
+    .where(`${TABLA_TIENDA}.estado`, ESTADOS_TIENDA.ACTIVO)
+    .pluck(`${TABLA_TIENDA}.codigo`);
+}
 
-  if (tiendaIds.length > 0) {
-    tiendasValidas = await db(TABLA_TIENDA)
-      .whereIn('id', tiendaIds)
-      .select('id', 'codigo', 'nombre');
+async function buscarEstadoTiendas(ids) {
+  if (ids.length === 0) return [];
+  return db(TABLA_TIENDA).whereIn('id', ids).select('id', 'estado');
+}
 
-    const validasIds = tiendasValidas.map((t) => t.id);
-    ignorados = tiendaIds.filter((tid) => !validasIds.includes(tid));
-  }
-
-  await db.transaction(async (trx) => {
-    const version = await trx(TABLA_VERSION).where('id', id).select('id', 'planograma_id', 'codigo', 'estado').first();
-
-    if (!esMontable(version.estado)) {
-      await trx(TABLA_VERSION_TIENDA).where('planograma_version_id', id).delete();
-      if (tiendasValidas.length > 0) {
-        const filas = tiendasValidas.map((t) => ({ planograma_version_id: id, tienda_id: t.id }));
-        await trx(TABLA_VERSION_TIENDA).insert(filas);
-      }
-      return;
-    }
-
-    const planogramaId = version.planograma_id;
-    const esta         = { id: version.id, codigo: version.codigo, estado: version.estado };
-    const nuevasIds    = tiendasValidas.map((t) => t.id);
-    const actualesIds  = await trx(TABLA_VERSION_TIENDA).where('planograma_version_id', id).pluck('tienda_id');
-    const quitadas     = actualesIds.filter((t) => !nuevasIds.includes(t));
-    const agregadas    = nuevasIds.filter((t) => !actualesIds.includes(t));
-    const montadas     = await versionesMontadas(trx, planogramaId, agregadas);
-
-    const operaciones = [];
-    for (const tiendaId of quitadas) {
-      await trx(TABLA_VERSION_TIENDA).where({ planograma_version_id: id, tienda_id: tiendaId }).delete();
-      operaciones.push({ planogramaId, tiendaId, accion: calcularAccion(esta, null), anterior: esta, nueva: null });
-    }
-    for (const tiendaId of agregadas) {
-      const anterior = montadas.find((m) => m.tiendaId === tiendaId) ?? null;
-      await montar(trx, planogramaId, tiendaId, id);
-      const accion = calcularAccion(anterior, esta);
-      if (accion) operaciones.push({ planogramaId, tiendaId, accion, anterior, nueva: esta });
-    }
-
-    await registrarEdicion(trx, { usuario, motivo: `Tiendas asignadas a ${version.codigo}`, origen: ORIGENES.VERSION }, operaciones);
-  });
-
-  return { tiendas: tiendasValidas, ignorados };
+async function buscarTiendaDuenaEspecial({ id, codigo }) {
+  return (await tiendasDeEspeciales([{ id, codigo }])).get(id) ?? null;
 }
 
 // ─── promoverAPiloto ─────────────────────────────────────────────────────────
@@ -567,7 +535,7 @@ async function promoverAPiloto(id, tiendaIds, usuario, motivo) {
       : undefined;
 
     const tiendasValidas = tiendaIds.length > 0
-      ? await trx(TABLA_TIENDA).whereIn('id', tiendaIds).select('id', 'codigo', 'nombre')
+      ? await trx(TABLA_TIENDA).whereIn('id', tiendaIds).where('estado', ESTADOS_TIENDA.ACTIVO).select('id', 'codigo', 'nombre')
       : [];
     const nuevasIds = tiendasValidas.map((t) => t.id);
 
@@ -873,7 +841,9 @@ module.exports = {
   buscarTiendaPorId,
   tiendaTieneVersionEspecialDeBase,
   listarTiendas,
-  reemplazarTiendas,
+  listarCodigosTiendasVigentes,
+  buscarEstadoTiendas,
+  buscarTiendaDuenaEspecial,
   promoverAPiloto,
   promoverAPublicado,
   simularPublicacion,

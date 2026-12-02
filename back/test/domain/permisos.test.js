@@ -90,3 +90,19 @@ test('capacidades no muta el argumento', () => {
   const u = Object.freeze({ permisos: Object.freeze(rango(1, 10)) });
   assert.deepEqual(P.capacidades(u), { analista: true, implementador: true });
 });
+
+test('puedeOperarAlgunaTienda (SIP-08): analista siempre; resto falla cerrado', () => {
+  const analista = con(...rango(1, 8));
+  assert.equal(P.puedeOperarAlgunaTienda(analista, []), true);
+  assert.equal(P.puedeOperarAlgunaTienda(analista, null), true);
+  const u = { permisos: ['PLA009'], tiendas: [{ cod_tienda: '0005' }] };
+  assert.equal(P.puedeOperarAlgunaTienda(u, []), false);
+  assert.equal(P.puedeOperarAlgunaTienda(u, null), false);
+  assert.equal(P.puedeOperarAlgunaTienda(u, undefined), false);
+  assert.equal(P.puedeOperarAlgunaTienda(u, '0005'), false);
+  assert.equal(P.puedeOperarAlgunaTienda(u, ['0009', '0005']), true);
+  // La normalización solo quita espacios y pasa a mayúsculas: '5' y '0005' son códigos distintos (falla cerrado).
+  assert.equal(P.puedeOperarAlgunaTienda(u, [' 0005 ']), true);
+  assert.equal(P.puedeOperarAlgunaTienda(u, ['5']), false);
+  assert.equal(P.puedeOperarAlgunaTienda({ permisos: ['PLA009'] }, ['0005']), false);
+});

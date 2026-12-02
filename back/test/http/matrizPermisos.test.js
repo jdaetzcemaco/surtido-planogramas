@@ -86,7 +86,7 @@ async function llamar(metodo, ruta, token) {
 const PROHIBIDAS_TIENDA = [
   ['POST', '/planogramas'], ['PATCH', '/planogramas/1'], ['POST', '/planogramas/1/archivar'],
   ['POST', '/planogramas/1/versiones'], ['PATCH', '/versiones/1'], ['PATCH', '/versiones/1/guardar'],
-  ['POST', '/versiones/1/promover'], ['POST', '/versiones/1/archivar'], ['PUT', '/versiones/1/tiendas'],
+  ['POST', '/versiones/1/promover'], ['POST', '/versiones/1/archivar'],
   ['POST', '/versiones/1/gondolas'], ['POST', '/versiones/1/importar-layout'],
   ['POST', '/asignaciones/ediciones'], ['POST', '/tiendas'], ['PATCH', '/tiendas/1'],
   ['DELETE', '/adjuntos/1'], ['POST', '/versiones/1/adjuntos/subida'],
@@ -134,6 +134,10 @@ test('matriz de permisos por HTTP', async (t) => {
     await verificar('soloPLA010', 'GET', '/tiendas/1/implementacion', 'pasa');
     await verificar('soloPLA010', 'GET', '/tiendas/1/implementacion/productos', 'pasa');
     await verificar('sieteDeOcho', 'GET', '/planogramas', 403);
+    // SIP-08: el PUT de tiendas ya no existe (404 de ruta inexistente) y el GET sigue siendo regla A
+    await verificar('analista', 'PUT', '/versiones/1/tiendas', 404);
+    await verificar('soloPLA009', 'PUT', '/versiones/1/tiendas', 404);
+    await verificar('soloPLA009', 'GET', '/versiones/1/tiendas', 403);
 
     await verificar('analista', 'GET', '/versiones/abc', 'pasa');
     await verificar('tienda', 'GET', '/versiones/abc', 403);

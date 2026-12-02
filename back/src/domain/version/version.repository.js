@@ -130,15 +130,25 @@ module.exports = {
   listarTiendas: async (_id) => { throw new Error('No implementado'); },
 
   /**
-   * Reemplaza el listado completo de tiendas asignadas a la versión (transaccional).
-   * Ignora silenciosamente ids que no existan. Si la versión está publicada o en piloto, cada
-   * tienda agregada desmonta la versión que tenía del planograma, y todo cambio se audita.
-   * @param {number} id
-   * @param {number[]} tiendaIds
-   * @param {{ numero, nombre }} usuario
-   * @returns {Promise<{ tiendas: object[], ignorados: number[] }>}
+   * Códigos de las tiendas activas donde la versión está montada (solo si es piloto o publicada).
+   * @param {number} versionId
+   * @returns {Promise<string[]>}
    */
-  reemplazarTiendas: async (_id, _tiendaIds, _usuario) => { throw new Error('No implementado'); },
+  listarCodigosTiendasVigentes: async (_versionId) => { throw new Error('No implementado'); },
+
+  /**
+   * Estado de las tiendas pedidas (las inexistentes no aparecen en el resultado).
+   * @param {number[]} ids
+   * @returns {Promise<{ id: number, estado: string }[]>}
+   */
+  buscarEstadoTiendas: async (_ids) => { throw new Error('No implementado'); },
+
+  /**
+   * Tienda dueña de una versión especial (la asignada o la del sufijo del código), o null.
+   * @param {{ id: number, codigo: string }} version
+   * @returns {Promise<number|null>}
+   */
+  buscarTiendaDuenaEspecial: async (_version) => { throw new Error('No implementado'); },
 
   /**
    * Promueve la versión a `piloto` reemplazando sus tiendas asignadas. Si la versión

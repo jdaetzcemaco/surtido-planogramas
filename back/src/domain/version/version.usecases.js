@@ -17,6 +17,8 @@ const {
   calcularTransicionGuardar,
   validarTransicionPromover,
   validarTransicionArchivar,
+  tiendasNoActivas,
+  validarTiendasEspecial,
 } = require('./version.entity');
 
 // ─── Helpers privados ────────────────────────────────────────────────────────
@@ -263,6 +265,15 @@ async function promoverVersion(versionRepo, id, datos, usuario) {
   const motivo = datos.motivo || null;
 
   if (datos.estadoDestino === ESTADOS.PILOTO) {
+    // Validaciones de negocio antes de escribir: tiendas activas y, en especiales, solo su dueña.
+    const filas = await versionRepo.buscarEstadoTiendas(datos.tiendaIds);
+    const inactivas = tiendasNoActivas(datos.tiendaIds, filas);
+    if (inactivas.length > 0) throw errorNoProcesable('Hay tiendas inactivas en la selección', { tiendaIds: inactivas });
+    if (version.versionBaseId !== null) {
+      const duena = await versionRepo.buscarTiendaDuenaEspecial({ id: version.id, codigo: version.codigo });
+      validarTiendasEspecial(version, datos.tiendaIds, duena);
+    }
+
     const { tiendas, versionAnteriorArchivada } = await versionRepo.promoverAPiloto(id, datos.tiendaIds, usuario, motivo);
     const actualizada = await versionRepo.buscarPorId(id);
     return { ...actualizada, tiendas, versionAnteriorArchivada };
@@ -366,23 +377,6 @@ async function listarTiendasVersion(versionRepo, id) {
   return versionRepo.listarTiendas(id);
 }
 
-/**
- * Reemplaza el listado completo de tiendas asignadas a la versión.
- * @param {object} versionRepo
- * @param {number} id
- * @param {number[]} tiendaIds
- * @param {{ numero, nombre }} usuario  quien queda en la auditoría de asignaciones
- * @returns {Promise<{ tiendas: object[], ignorados: number[] }>}
- */
-async function reemplazarTiendasVersion(versionRepo, id, tiendaIds, usuario) {
-  const version = await versionRepo.buscarPorId(id);
-  if (!version) throw errorVersionNoEncontrada(id);
-
-  validarNoArchivada(version.estado, 'No se pueden modificar las tiendas de una versión archivada');
-
-  return versionRepo.reemplazarTiendas(id, tiendaIds, usuario);
-}
-
 module.exports = {
   listarVersiones,
   crearVersion,
@@ -395,5 +389,4 @@ module.exports = {
   simularPublicacion,
   archivarVersion,
   listarTiendasVersion,
-  reemplazarTiendasVersion,
 };

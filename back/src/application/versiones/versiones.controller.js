@@ -48,13 +48,9 @@ const schemaEditar = Joi.object({
 
 const schemaPromover = Joi.object({
   estadoDestino: Joi.string().valid(ESTADOS.PILOTO, ESTADOS.PUBLICADO).required(),
-  tiendaIds:     Joi.array().items(Joi.number().integer().positive()).min(1)
+  tiendaIds:     Joi.array().items(Joi.number().integer().positive()).min(1).max(500).unique()
     .when('estadoDestino', { is: ESTADOS.PILOTO, then: Joi.required(), otherwise: Joi.optional() }),
   motivo:        Joi.string().trim().max(500).allow(null, '').optional(),
-});
-
-const schemaTiendas = Joi.object({
-  tiendaIds: Joi.array().items(Joi.number().integer().positive()).required(),
 });
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -175,17 +171,6 @@ async function obtenerTiendas(req, res, next) {
   }
 }
 
-async function reemplazarTiendas(req, res, next) {
-  try {
-    const id        = parsearId(req.params.id);
-    const datos     = validarBody(schemaTiendas, req.body);
-    const resultado = await usecases.reemplazarTiendasVersion(versionRepo, id, datos.tiendaIds, usuarioAuditoria(req));
-    res.json({ versionId: id, tiendas: resultado.tiendas });
-  } catch (err) {
-    next(err);
-  }
-}
-
 async function obtenerResumen(req, res, next) {
   try {
     const id      = parsearId(req.params.id);
@@ -217,7 +202,7 @@ module.exports = {
   simularPublicacion,
   archivar,
   obtenerTiendas,
-  reemplazarTiendas,
   obtenerEstructura,
   obtenerResumen,
+  schemaPromover,
 };

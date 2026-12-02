@@ -10,8 +10,6 @@ import type {
   PromoverAPilotoResultado,
   PromoverAPublicadoResultado,
   SimulacionPublicacion,
-  TiendaResumen,
-  TiendasDeVersion,
   Version,
   VersionAnteriorArchivada,
   VersionListItem,
@@ -196,36 +194,4 @@ export function useArchivarVersion() {
   }
 
   return { archivar, enviando };
-}
-
-export function useTiendasVersion(id: number) {
-  const [tiendas, setTiendas] = useState<TiendasDeVersion | null>(null);
-  const [cargando, setCargando] = useState(true);
-  const [guardando, setGuardando] = useState(false);
-  const { mostrarToast } = useToast();
-
-  useEffect(() => {
-    setCargando(true);
-    versionesService
-      .obtenerTiendas(id)
-      .then(setTiendas)
-      .catch((err) => mostrarToast(mensajeDeError(err, 'No se pudieron cargar las tiendas'), 'error'))
-      .finally(() => setCargando(false));
-  }, [id, mostrarToast]);
-
-  async function guardar(tiendaIds: number[]): Promise<TiendaResumen[] | null> {
-    setGuardando(true);
-    try {
-      const asignadas = await versionesService.reemplazarTiendas(id, tiendaIds);
-      mostrarToast('Tiendas actualizadas', 'success');
-      return asignadas;
-    } catch (err) {
-      mostrarToast(mensajeDeError(err, 'No se pudieron guardar las tiendas'), 'error');
-      return null;
-    } finally {
-      setGuardando(false);
-    }
-  }
-
-  return { tiendas, cargando, guardando, guardar };
 }

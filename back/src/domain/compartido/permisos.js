@@ -73,6 +73,15 @@ function puedeOperarTienda(usuario, codigoTienda) {
   });
 }
 
+/**
+ * Igual que `puedeOperarTienda` sobre una lista de códigos: el analista siempre; el resto si opera al
+ * menos una. Falla cerrado: lista ausente, no arreglo o vacía responde false.
+ */
+function puedeOperarAlgunaTienda(usuario, codigosTienda) {
+  if (esAnalista(usuario)) return true;
+  return Array.isArray(codigosTienda) && codigosTienda.some((c) => puedeOperarTienda(usuario, c));
+}
+
 /** Códigos de tienda del usuario, normalizados y no vacíos ([] si no hay lista). */
 function codigosTiendaDelUsuario(usuario) {
   if (!Array.isArray(usuario?.tiendas)) return [];
@@ -91,5 +100,5 @@ function capacidades(usuario) {
 module.exports = {
   PERMISOS, CODIGOS_PERMISO, PERMISOS_ANALISTA, PERMISOS_IMPLEMENTADOR, PERFILES,
   esCodigoPermiso, tieneAlguno, esAnalista, esImplementador, puedeLecturaCompartida, capacidades,
-  puedeOperarTienda, codigosTiendaDelUsuario, filtrarTiendasDelUsuario,
+  puedeOperarTienda, puedeOperarAlgunaTienda, codigosTiendaDelUsuario, filtrarTiendasDelUsuario,
 };

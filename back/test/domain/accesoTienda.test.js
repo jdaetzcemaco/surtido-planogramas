@@ -67,3 +67,40 @@ test('tiendasVisibles: observar devuelve todo; bloquear o sin acceso filtra', ()
   assert.deepEqual(tiendasVisibles(acceso('bloquear'), tiendas), [{ codigo: 'T001' }]);
   assert.deepEqual(tiendasVisibles(undefined, tiendas), []);
 });
+
+// ─── exigirAlgunaTiendaDelUsuario (SIP-08) ───────────────────────────────────
+const { exigirAlgunaTiendaDelUsuario } = require('../../src/domain/compartido/accesoTienda');
+
+test('exigirAlgunaTiendaDelUsuario: lista vacía en bloquear lanza y registra codTiendaPedida vacío', () => {
+  const a = acceso('bloquear');
+  assert.throws(() => exigirAlgunaTiendaDelUsuario(a, [], crearError), /no encontrada/);
+  assert.equal(a.eventos.length, 1);
+  assert.equal(a.eventos[0].codTiendaPedida, '');
+  assert.throws(() => exigirAlgunaTiendaDelUsuario(acceso('bloquear'), null, crearError), /no encontrada/);
+});
+
+test('exigirAlgunaTiendaDelUsuario: pasa si alguna es propia y no registra', () => {
+  const a = acceso('bloquear');
+  exigirAlgunaTiendaDelUsuario(a, ['T009', 'T001'], crearError);
+  assert.equal(a.eventos.length, 0);
+});
+
+test('exigirAlgunaTiendaDelUsuario: ajenas registran el primer código ascendente', () => {
+  const a = acceso('bloquear');
+  assert.throws(() => exigirAlgunaTiendaDelUsuario(a, ['T007', 'T005'], crearError), /no encontrada/);
+  assert.equal(a.eventos[0].codTiendaPedida, 'T005');
+});
+
+test('exigirAlgunaTiendaDelUsuario: registrar que lanza no rompe en observar; claves exactas del evento', () => {
+  const eventos = [];
+  const a = { usuario, contexto, filtro: { modo: 'observar', registrar: (e) => { eventos.push(e); throw new Error('boom'); } } };
+  assert.doesNotThrow(() => exigirAlgunaTiendaDelUsuario(a, ['T002'], crearError));
+  assert.deepEqual(Object.keys(eventos[0]).sort(),
+    ['codTiendaPedida', 'metodo', 'modo', 'numeroEmpleado', 'ruta', 'tiendasUsuario']);
+});
+
+test('exigirAlgunaTiendaDelUsuario: modo distinto de observar exacto lanza', () => {
+  for (const modo of ['OBSERVAR', undefined, '']) {
+    assert.throws(() => exigirAlgunaTiendaDelUsuario(acceso(modo), ['T002'], crearError), /no encontrada/);
+  }
+});

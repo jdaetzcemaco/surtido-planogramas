@@ -13,6 +13,7 @@ const adjuntoRepo = require('../../infrastructure/repositories/adjunto.repositor
 const versionRepo = require('../../infrastructure/repositories/version.repository');
 const blobStorage = require('../../infrastructure/storage/blobClient');
 const { usuarioAuditoria } = require('../compartido/validacion');
+const { accesoTiendaDe } = require('../compartido/accesoTienda');
 
 // ─── Esquemas de validación ───────────────────────────────────────────────────
 
@@ -59,7 +60,7 @@ function validarBody(schema, body) {
 async function listar(req, res, next) {
   try {
     const versionId = parsearId(req.params.id);
-    const adjuntos  = await usecases.listarAdjuntos(adjuntoRepo, versionRepo, versionId);
+    const adjuntos  = await usecases.listarAdjuntos(adjuntoRepo, versionRepo, versionId, accesoTiendaDe(req));
     res.json(adjuntos);
   } catch (err) {
     next(err);
@@ -124,7 +125,7 @@ async function urlDescarga(req, res, next) {
   try {
     const id       = parsearId(req.params.id);
     const { modo } = validarBody(schemaUrlDescargaQuery, req.query);
-    const descarga = await usecases.obtenerUrlDescarga(adjuntoRepo, blobStorage, id, modo);
+    const descarga = await usecases.obtenerUrlDescarga(adjuntoRepo, versionRepo, blobStorage, id, modo, accesoTiendaDe(req));
     res.json(descarga);
   } catch (err) {
     next(err);

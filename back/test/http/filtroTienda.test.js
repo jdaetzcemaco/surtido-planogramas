@@ -29,7 +29,17 @@ const USUARIOS = Object.freeze({
   }),
 });
 
-const contadores = { subir: 0, descargar: 0, eliminarBlob: 0, crear: 0, eliminarFila: 0, inventario: 0 };
+const contadores = { subir: 0, descargar: 0, eliminarBlob: 0, crear: 0, eliminarFila: 0, inventario: 0, sas: 0 };
+// SIP-08: versiones (34 y 40 publicadas montadas en T001/T002; 41 borrador) y adjuntos 50/51/52 sobre ellas.
+const VERSIONES = {
+  34: { id: 34, estado: 'publicado' },
+  40: { id: 40, estado: 'publicado' },
+  41: { id: 41, estado: 'borrador' },
+};
+const CODIGOS_VIGENTES = { 34: ['T001'], 40: ['T002'], 41: ['T001'] };
+const ADJUNTOS = {
+  50: { id: 50, versionId: 40 }, 51: { id: 51, versionId: 34 }, 52: { id: 52, versionId: 41 },
+};
 const TIENDAS = {
   11: { id: 11, codigo: 'T001', nombre: 'Propia', tipo: 'GRANDE', estado: 'activo' },
   12: { id: 12, codigo: 'T002', nombre: 'Ajena', tipo: 'GRANDE', estado: 'activo' },
@@ -85,7 +95,18 @@ reemplazarModulo('infrastructure/repositories/evidencia.repository.js', {
   crear: async () => { contadores.crear++; return 100; },
   eliminar: async () => { contadores.eliminarFila++; },
 });
+reemplazarModulo('infrastructure/repositories/version.repository.js', {
+  buscarPorId: async (id) => VERSIONES[id] ?? null,
+  listarCodigosTiendasVigentes: async (id) => CODIGOS_VIGENTES[id] ?? [],
+});
+reemplazarModulo('infrastructure/repositories/adjunto.repository.js', {
+  listarPorVersion: async () => [],
+  buscarPorId: async (id) => (ADJUNTOS[id]
+    ? { ...ADJUNTOS[id], blobContainer: 'c', blobPath: `p${id}`, tipoMime: 'image/png', nombreOriginal: 'a.png' }
+    : null),
+});
 reemplazarModulo('infrastructure/storage/blobClient.js', {
+  generarUrlDescarga: async () => { contadores.sas++; return { url: 'https://blob/sas', expiraEn: new Date() }; },
   container: 'adjuntos',
   subir: async () => { contadores.subir++; return { url: 'https://blob/x' }; },
   descargar: async () => { contadores.descargar++; return Readable.from([Buffer.from('x')]); },
@@ -117,6 +138,8 @@ const RUTAS = [
   ['POST /tiendas/:id/versiones/:v/evidencias', 'POST', '/tiendas/12/versiones/34/evidencias', '/tiendas/11/versiones/34/evidencias', 201, '/api/v1/tiendas/:tiendaId/versiones/:versionId/evidencias'],
   ['GET /evidencias/:id/descargar', 'GET', '/evidencias/7/descargar', '/evidencias/9/descargar', 200, '/api/v1/evidencias/:id/descargar'],
   ['DELETE /evidencias/:id', 'DELETE', '/evidencias/7', '/evidencias/9', 204, '/api/v1/evidencias/:id'],
+  ['GET /versiones/:id/adjuntos', 'GET', '/versiones/40/adjuntos', '/versiones/34/adjuntos', 200, '/api/v1/versiones/:id/adjuntos'],
+  ['GET /adjuntos/:id/url-descarga', 'GET', '/adjuntos/50/url-descarga', '/adjuntos/51/url-descarga', 200, '/api/v1/adjuntos/:id/url-descarga'],
 ];
 
 async function llamar(metodo, ruta, token) {
@@ -144,7 +167,7 @@ test('bloquear, usuario de tienda: tienda ajena → 404, tienda propia → éxit
     assert.equal(r.status, 404, `${etiqueta} ajena`);
     assert.equal(JSON.parse(r.texto).error.code, 'NOT_FOUND', etiqueta);
     assert.equal(filtro.eventos.length, 1, `${etiqueta} registra`);
-    assert.equal(contadores.subir + contadores.crear + contadores.descargar + contadores.eliminarFila + contadores.eliminarBlob, 0, `${etiqueta} sin efectos`);
+    assert.equal(contadores.subir + contadores.crear + contadores.descargar + contadores.eliminarFila + contadores.eliminarBlob + contadores.sas, 0, `${etiqueta} sin efectos`);
 
     reiniciar('bloquear');
     assert.equal((await llamar(metodo, propia, 'tienda')).status, esperado, `${etiqueta} propia`);
@@ -192,4 +215,20 @@ test('analista: todo pasa y no se registra nada (AB-13)', async (t) => {
   }
   reiniciar('bloquear');
   assert.equal(JSON.parse((await llamar('GET', '/tiendas', 'analista')).texto).length, 2);
+});
+
+test('SIP-08: regla I sobre versión en borrador → 404 en observar y bloquear, sin registro ni SAS; modo inválido → 400', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  for (const modo of ['observar', 'bloquear']) {
+    for (const ruta of ['/versiones/41/adjuntos', '/adjuntos/52/url-descarga']) {
+      reiniciar(modo);
+      const r = await llamar('GET', ruta, 'tienda');
+      assert.equal(r.status, 404, `${modo} ${ruta}`);
+      assert.equal(JSON.parse(r.texto).error.code, 'NOT_FOUND');
+      assert.equal(filtro.eventos.length, 0, `${modo} ${ruta} sin registro`);
+      assert.equal(contadores.sas, 0, `${modo} ${ruta} sin SAS`);
+    }
+  }
+  reiniciar('bloquear');
+  assert.equal((await llamar('GET', '/adjuntos/52/url-descarga?modo=evil', 'tienda')).status, 400); // C-09
 });

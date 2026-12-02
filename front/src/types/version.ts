@@ -63,11 +63,6 @@ export interface GuardarVersionResultado extends Version {
   versionAnteriorArchivada: VersionAnteriorArchivada | null;
 }
 
-export interface TiendasDeVersion {
-  asignadas: TiendaResumen[];
-  disponibles: TiendaResumen[];
-}
-
 /** Tienda con su tipo, como la devuelve la simulación de publicación. */
 export interface TiendaConTipo extends TiendaResumen {
   tipo: VersionTipo;

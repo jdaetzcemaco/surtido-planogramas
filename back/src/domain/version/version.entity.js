@@ -5,6 +5,7 @@
  */
 
 const { GONDOLA_DEFAULTS } = require('../gondola/gondola.entity');
+const { ESTADOS: ESTADOS_TIENDA } = require('../tienda/tienda.entity');
 
 const TIPOS = Object.freeze({
   GRANDE:  'GRANDE',
@@ -145,6 +146,32 @@ function generarGondolasIniciales(cantidad) {
   }));
 }
 
+/**
+ * Ids de `ids` (únicos, ascendente) que no aparecen en `filas` como tienda activa: inactivos o inexistentes.
+ * @param {number[]} ids
+ * @param {{ id: number, estado: string }[]} filas
+ * @returns {number[]}
+ */
+function tiendasNoActivas(ids, filas) {
+  const activas = new Set(filas.filter((f) => f.estado === ESTADOS_TIENDA.ACTIVO).map((f) => f.id));
+  return [...new Set(ids)].filter((id) => !activas.has(id)).sort((a, b) => a - b);
+}
+
+/**
+ * Una versión especial solo puede ir a piloto en su tienda dueña: `tiendaIds` debe ser exactamente
+ * `[tiendaDuenaId]`. Sin dueña resoluble también se rechaza (DT-96). La línea base no se valida aquí.
+ * @param {{ id: number, versionBaseId: number|null }} version
+ * @param {number[]} tiendaIds
+ * @param {number|null} tiendaDuenaId
+ */
+function validarTiendasEspecial(version, tiendaIds, tiendaDuenaId) {
+  if (version.versionBaseId === null) return;
+  const unicos = [...new Set(tiendaIds)];
+  if (tiendaDuenaId === null || unicos.length !== 1 || unicos[0] !== tiendaDuenaId) {
+    throw errorUnprocessable(`La versión ${version.id} es especial de otra tienda`);
+  }
+}
+
 module.exports = {
   TIPOS,
   ESTADOS,
@@ -158,4 +185,6 @@ module.exports = {
   calcularTransicionGuardar,
   validarTransicionPromover,
   validarTransicionArchivar,
+  tiendasNoActivas,
+  validarTiendasEspecial,
 };

@@ -46,9 +46,6 @@ router.post('/:id/archivar', requiereAnalista, controller.archivar);
 // GET   /versiones/:id/tiendas        — tiendas asignadas y disponibles
 router.get('/:id/tiendas', requiereAnalista, controller.obtenerTiendas);
 
-// PUT   /versiones/:id/tiendas        — reemplaza el listado completo de tiendas asignadas
-router.put('/:id/tiendas', requiereAnalista, requierePermiso(PERMISOS.EDITAR_ESTRUCTURA), controller.reemplazarTiendas);
-
 // PATCH /versiones/:id/guardar        — acción "Guardar" del editor
 router.patch('/:id/guardar', requiereAnalista, controller.guardar);
 

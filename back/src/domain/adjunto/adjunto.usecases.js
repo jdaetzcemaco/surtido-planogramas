@@ -27,6 +27,9 @@ const {
   generarBlobPath,
 } = require('./adjunto.entity');
 const { normalizarAutor } = require('../compartido/autor');
+const { esAnalista } = require('../compartido/permisos');
+const { esMontable } = require('../asignacion/asignacion.entity');
+const { exigirAlgunaTiendaDelUsuario } = require('../compartido/accesoTienda');
 
 // ─── Helpers privados ────────────────────────────────────────────────────────
 
@@ -68,6 +71,19 @@ async function buscarAdjuntoOFallar(adjuntoRepo, id) {
   const adjunto = await adjuntoRepo.buscarPorId(id);
   if (!adjunto) throw errorNotFound(`Adjunto ${id} no encontrado`);
   return adjunto;
+}
+
+/**
+ * Regla I (SIP-08): quien no es analista solo ve adjuntos de versiones montables (piloto/publicada)
+ * que estén montadas en alguna de sus tiendas activas. El estado se exige en cualquier modo de
+ * FILTRO_TIENDA; la tienda, según el modo. El analista pasa primero, sin consultas extra.
+ * Todo rechazo usa el mismo error que el recurso inexistente (404 indistinguible).
+ */
+async function exigirVersionVisible(versionRepo, acceso, version, crearError) {
+  if (esAnalista(acceso?.usuario)) return;
+  if (!esMontable(version.estado)) throw crearError();
+  const codigos = await versionRepo.listarCodigosTiendasVigentes(version.id);
+  exigirAlgunaTiendaDelUsuario(acceso, codigos, crearError);
 }
 
 async function prepararSubida(blobStorage, versionId, datos) {
@@ -117,10 +133,12 @@ async function verificarBlobSubido(adjuntoRepo, blobStorage, versionId, datos) {
  * @param {object} adjuntoRepo
  * @param {object} versionRepo
  * @param {number} versionId
+ * @param {object} acceso  { usuario, filtro, contexto } (ver domain/compartido/accesoTienda.js); sin valor por defecto
  * @returns {Promise<object[]>}
  */
-async function listarAdjuntos(adjuntoRepo, versionRepo, versionId) {
-  await buscarVersionOFallar(versionRepo, versionId);
+async function listarAdjuntos(adjuntoRepo, versionRepo, versionId, acceso) {
+  const version = await buscarVersionOFallar(versionRepo, versionId);
+  await exigirVersionVisible(versionRepo, acceso, version, () => errorNotFound(`Versión ${versionId} no encontrada`));
   return adjuntoRepo.listarPorVersion(versionId);
 }
 
@@ -234,14 +252,23 @@ async function eliminarAdjunto(adjuntoRepo, versionRepo, blobStorage, id) {
 /**
  * Firma una URL SAS de solo lectura para descargar el adjunto directo desde Azure.
  * `inline` lo abre en el navegador (imágenes/PDF); `attachment` lo guarda con su nombre original.
+ * Regla I: se evalúa sobre la versión del adjunto (`adjunto.versionId`, de la BD).
  * @param {object} adjuntoRepo
+ * @param {object} versionRepo
  * @param {object} blobStorage
  * @param {number} id
  * @param {'inline'|'attachment'} modo
+ * @param {object} acceso  { usuario, filtro, contexto }; sin valor por defecto
  * @returns {Promise<{ url: string, expiraEn: Date }>}
  */
-async function obtenerUrlDescarga(adjuntoRepo, blobStorage, id, modo) {
+async function obtenerUrlDescarga(adjuntoRepo, versionRepo, blobStorage, id, modo, acceso) {
+  const crearError = () => errorNotFound(`Adjunto ${id} no encontrado`);
   const adjunto = await buscarAdjuntoOFallar(adjuntoRepo, id);
+  if (!esAnalista(acceso?.usuario)) {
+    const version = await versionRepo.buscarPorId(adjunto.versionId);
+    if (!version) throw crearError();
+    await exigirVersionVisible(versionRepo, acceso, version, crearError);
+  }
   return blobStorage.generarUrlDescarga({
     container:          adjunto.blobContainer,
     blobPath:           adjunto.blobPath,

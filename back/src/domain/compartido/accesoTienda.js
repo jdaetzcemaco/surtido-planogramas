@@ -10,7 +10,7 @@
  * (igualdad estricta), se comportan como 'bloquear'.
  */
 
-const { puedeOperarTienda, codigosTiendaDelUsuario, filtrarTiendasDelUsuario } = require('./permisos');
+const { puedeOperarAlgunaTienda, codigosTiendaDelUsuario, filtrarTiendasDelUsuario } = require('./permisos');
 const { normalizarCodigoCentro } = require('./codigoTienda');
 
 const MODOS_FILTRO_TIENDA = Object.freeze({ OBSERVAR: 'observar', BLOQUEAR: 'bloquear' });
@@ -30,25 +30,41 @@ function eventoFueraDeTienda(acceso, codigoTienda) {
   };
 }
 
+/** Código para el evento: el primer código normalizado no vacío en orden ascendente, o ''. */
+function codigoParaEvento(codigos) {
+  if (!Array.isArray(codigos)) return '';
+  return codigos.map(normalizarCodigoCentro).filter((c) => c !== '').sort()[0] ?? '';
+}
+
 /**
- * Exige que el usuario pueda operar la tienda. Si no puede: registra el intento (nunca rompe la
- * petición) y, salvo en modo 'observar', lanza el error que construye `crearError` (el mismo del
- * recurso inexistente, para que el 404 sea indistinguible).
+ * Exige que el usuario pueda operar al menos una de las tiendas. Si no puede: registra el intento
+ * (nunca rompe la petición) y, salvo en modo 'observar', lanza el error que construye `crearError`
+ * (el mismo del recurso inexistente, para que el 404 sea indistinguible). Lista vacía no concede.
  * @param {object} acceso
- * @param {string} codigoTienda  código de la tienda tomado de la BD, nunca de la URL
+ * @param {string[]} codigosTienda  códigos tomados de la BD, nunca de la URL
  * @param {() => Error} crearError
  */
-function exigirTiendaDelUsuario(acceso, codigoTienda, crearError) {
+function exigirAlgunaTiendaDelUsuario(acceso, codigosTienda, crearError) {
   if (!acceso?.usuario) throw crearError();
-  if (puedeOperarTienda(acceso.usuario, codigoTienda)) return;
+  if (puedeOperarAlgunaTienda(acceso.usuario, codigosTienda)) return;
 
   try {
-    acceso.filtro?.registrar?.(eventoFueraDeTienda(acceso, codigoTienda));
+    acceso.filtro?.registrar?.(eventoFueraDeTienda(acceso, codigoParaEvento(codigosTienda)));
   } catch {
     // el registro nunca rompe la petición
   }
 
   if (acceso.filtro?.modo !== MODOS_FILTRO_TIENDA.OBSERVAR) throw crearError();
+}
+
+/**
+ * Exige que el usuario pueda operar la tienda (caso de una sola tienda).
+ * @param {object} acceso
+ * @param {string} codigoTienda  código de la tienda tomado de la BD, nunca de la URL
+ * @param {() => Error} crearError
+ */
+function exigirTiendaDelUsuario(acceso, codigoTienda, crearError) {
+  return exigirAlgunaTiendaDelUsuario(acceso, [codigoTienda], crearError);
 }
 
 /** Tiendas que el usuario ve en un listado: todas en 'observar'; las suyas en cualquier otro caso. No registra. */
@@ -57,4 +73,4 @@ function tiendasVisibles(acceso, tiendas) {
   return filtrarTiendasDelUsuario(acceso?.usuario, tiendas);
 }
 
-module.exports = { MODOS_FILTRO_TIENDA, eventoFueraDeTienda, exigirTiendaDelUsuario, tiendasVisibles };
+module.exports = { MODOS_FILTRO_TIENDA, eventoFueraDeTienda, exigirTiendaDelUsuario, exigirAlgunaTiendaDelUsuario, tiendasVisibles };

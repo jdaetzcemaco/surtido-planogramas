@@ -8,6 +8,7 @@ const { ESTADOS } = require('../../domain/version/version.entity');
 const { ESTADOS_MONTABLES } = require('../../domain/asignacion/asignacion.entity');
 const { versionesMontadas, desmontar, montar, registrarEdicion } = require('./asignacionTx');
 const { clonarEstructura, tiendaTieneVersionEspecialDeBase } = require('./version.repository');
+const { tiendasDeEspeciales } = require('./tiendasEspeciales');
 
 const TABLA_TIENDA         = 'Tienda';
 const TABLA_PLANOGRAMA     = 'Planograma';
@@ -17,32 +18,6 @@ const TABLA_EDICION        = 'EdicionAsignacion';
 const TABLA_AUDITORIA      = 'AsignacionAuditoria';
 
 // ─── Helpers privados ────────────────────────────────────────────────────────
-
-/**
- * Tienda dueña de cada versión especial: la que la tiene asignada o, si quedó sin asignar,
- * la tienda cuyo código es el sufijo del código de la versión (ver generarCodigoEspecial).
- * @returns {Promise<Map<number, number>>} versionId → tiendaId
- */
-async function tiendasDeEspeciales(especiales) {
-  const mapa = new Map();
-  if (especiales.length === 0) return mapa;
-
-  const asignadas = await db(TABLA_VERSION_TIENDA)
-    .whereIn('planograma_version_id', especiales.map((v) => v.id))
-    .select('planograma_version_id', 'tienda_id');
-  asignadas.forEach((a) => { if (!mapa.has(a.planograma_version_id)) mapa.set(a.planograma_version_id, a.tienda_id); });
-
-  const sinAsignar = especiales.filter((v) => !mapa.has(v.id));
-  if (sinAsignar.length > 0) {
-    const tiendas = await db(TABLA_TIENDA).select('id', 'codigo');
-    sinAsignar.forEach((v) => {
-      const codigo = v.codigo.toUpperCase();
-      const duena  = tiendas.find((t) => codigo.endsWith(`-${t.codigo.toUpperCase()}`));
-      if (duena) mapa.set(v.id, duena.id);
-    });
-  }
-  return mapa;
-}
 
 function mapVersion(row, tiendaEspecialId) {
   return {
