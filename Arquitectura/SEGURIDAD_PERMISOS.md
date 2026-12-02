@@ -74,7 +74,7 @@ primera línea del archivo. `routes/index.js` no lleva reglas: cada `*.routes.js
 | Archivo de rutas | Regla de router | Reglas por ruta |
 |---|---|---|
 | `accesorios` | A (router) | — |
-| `adjuntos` | — | `GET /:id/url-descarga` → I · `POST /:id/subida`, `PUT /:id`, `DELETE /:id` → A |
+| `adjuntos` | — | `GET /:id/url-descarga` → I (misma restricción sobre la versión del adjunto, SIP-08) · `POST /:id/subida`, `PUT /:id`, `DELETE /:id` → A |
 | `agenteExtractor` | A (router) | — |
 | `asignaciones` | A (router) + PLA001 | — |
 | `auth` | — (excepción: solo autenticado) | `GET /sesion`, `POST /keepalive` |
@@ -91,7 +91,7 @@ primera línea del archivo. `routes/index.js` no lleva reglas: cada `*.routes.js
 | `pruebas` (solo con `PRUEBAS_HABILITADAS`) | A (router) | — |
 | `secciones` | A (router) | toda ruta no `GET` → C |
 | `tiendas` | — | `GET /` → I · `POST /` → A + PLA007 · `PATCH /:id` → A + PLA008 · `GET /:tiendaId/planogramas` → I · `GET /:tiendaId/implementacion` → I · `GET /:tiendaId/implementacion/productos` → PLA010 · `GET` y `POST /:tiendaId/versiones/:versionId/evidencias` → I |
-| `versiones` | — | `GET /:id/adjuntos` → I · `PATCH /:id` → A + PLA005 · `PUT /:id/tiendas` → A + PLA001 · `POST /:id/gondolas`, `PATCH /:id/gondolas/orden`, `PATCH /:id/skus/:sku`, `POST /:id/importar-layout`, `POST /:id/importar-productos` → A + C · todas las demás → A |
+| `versiones` | — | `GET /:id/adjuntos` → I (solo versiones piloto/publicadas montadas en tiendas del usuario; regla A sin restricción; SIP-08) · `PATCH /:id` → A + PLA005 · `POST /:id/gondolas`, `PATCH /:id/gondolas/orden`, `PATCH /:id/skus/:sku`, `POST /:id/importar-layout`, `POST /:id/importar-productos` → A + C · todas las demás → A |
 | `voz` | A (router) | — |
 
 Decisiones de la matriz: `PATCH /versiones/:id/guardar` y `GET /versiones/:id/estructura` quedan con A

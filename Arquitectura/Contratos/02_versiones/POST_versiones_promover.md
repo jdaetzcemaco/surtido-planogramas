@@ -39,7 +39,7 @@ Cuando pasa a `publicado`:
 | Campo | Tipo | Requerido | Descripción |
 |-------|------|-----------|-------------|
 | `estadoDestino` | `string` | Sí | `piloto` o `publicado`. |
-| `tiendaIds` | `integer[]` | Condicional | Requerido cuando `estadoDestino = "piloto"`. Mínimo 1 tienda. Se ignora al publicar. |
+| `tiendaIds` | `integer[]` | Condicional | Requerido cuando `estadoDestino = "piloto"`. Mínimo 1, máximo 500, sin duplicados (`400`). Se ignora al publicar. |
 | `motivo` | `string \| null` | No | Motivo de la edición auditada (máx. 500). Si falta o viene vacío se usa uno por defecto: "Promoción a piloto de {codigo}" / "Publicación de {codigo}". |
 
 ---
@@ -49,7 +49,7 @@ Cuando pasa a `publicado`:
 1. El estado actual debe ser `en_desarrollo` → `422` si no.
 2. `tiendaIds` requerido, al menos 1 tienda.
 3. Las tiendas **pueden ser de cualquier tipo**: no se valida que coincidan con el `tipo` de la versión. El front avisa cuando una tienda es de otro tipo ("versión distinta al tipo de tienda") para que se verifique el espacio del mueble.
-4. Reemplaza el listado completo de tiendas asignadas en la operación. Los ids que no existen se ignoran.
+4. Reemplaza el listado completo de tiendas asignadas en la operación. Los ids de tiendas inactivas o inexistentes se rechazan con `422` antes de escribir (SIP-08). Una versión especial (`versionBaseId` no nulo) solo se promueve a piloto con exactamente su tienda dueña; si no, o si la dueña no se resuelve, `422 La versión {id} es especial de otra tienda` (cierra DT-96).
 5. Si la versión es de línea base, archiva la versión base `piloto` anterior del mismo `planograma_id + tipo` (si existe). Las versiones especiales por tienda no archivan ninguna anterior. Operación atómica (transacción).
 6. Una tienda monta una sola versión por planograma: cada tienda piloto **desmonta** la versión publicada o piloto que tuviera de ese planograma y monta esta.
 7. Las tiendas de la piloto anterior archivada que no siguen en el piloto nuevo vuelven a la versión publicada del mismo tipo (o quedan sin el planograma si no existe).
@@ -128,7 +128,7 @@ En ambos casos la respuesta trae además los demás campos de la versión (`plan
 | `404 Not Found` | Versión no existe. |
 | `422 Unprocessable Entity` | Estado actual incorrecto. |
 | `422 Unprocessable Entity` | Errores bloqueantes al publicar (detalle en `error.details`). |
-| `422 Unprocessable Entity` | Publicar una versión en piloto sin tiendas. |
+| `422 Unprocessable Entity` | Publicar una versión en piloto sin tiendas; a piloto, `Hay tiendas inactivas en la selección` (`details: { tiendaIds: [...] }`) o `La versión {id} es especial de otra tienda`. |
 
 ```json
 // 422 — errores bloqueantes al publicar

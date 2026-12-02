@@ -24,8 +24,8 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
   tienda con la regla "una tienda monta una sola versión por planograma" (publicada o piloto) y
   auditoría por edición (`EdicionAsignacion`/`AsignacionAuditoria`, migración 010). Las operaciones
   que corren dentro de una transacción ajena (montar/desmontar, registrar edición) viven en
-  `infrastructure/repositories/asignacionTx.js` porque también las usan `promover` y
-  `PUT /versiones/:id/tiendas`. El usuario auditado sale del JWT de CAO (`usuarioAuditoria` en
+  `infrastructure/repositories/asignacionTx.js` porque también las usa `promover`
+  (`PUT /versiones/:id/tiendas` se eliminó en SIP-08). El usuario auditado sale del JWT de CAO (`usuarioAuditoria` en
   `application/compartido/validacion.js`); si falta, cae en `USUARIO_SISTEMA`.
   - `GET /asignaciones?incluirPlanogramaId=` mete en la matriz un planograma sin versiones
     publicadas ni en piloto (para promover su primera versión). Estructura lee su contexto de la URL
@@ -163,6 +163,11 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
     (compartido con el Consolidado). En vista extendida la barra de filtros se oculta sin chips compactos (DT-80).
 - **Implementado, sin carpeta Postman todavía**: `adjuntos` (13, CRUD sobre Azure Blob) y
   `agente-extractor` (salvo `/vision`, que sí la tiene: carpeta 22).
+- **Adjuntos (13, SIP-08)**: solo se listan/descargan adjuntos de versiones en piloto o publicadas y montadas en una tienda del
+  usuario (regla I); un borrador, en desarrollo, archivado o inexistente responde el mismo 404, y con filtro en `bloquear` también
+  la versión de tienda ajena. La tienda dueña de una versión especial (`infrastructure/repositories/tiendasEspeciales.js`, compartido
+  por asignaciones y versiones) es la única fila de `VersionTienda` o, sin filas, la del sufijo del código; con más de una fila es
+  ambigua: no hay dueña y promover a piloto responde 422 (falla cerrado).
 - **Extractor visual (`POST /agente-extractor/vision`, SIP-09, 2026-12-01)**: Visión catálogo, JC V2 y Lienzo llaman al back, no a n8n.
   El cliente del webhook está en `infrastructure/n8n/n8nVisionClient.js` (https obligatorio, Header Auth, `redirect: 'error'`,
   timeout de 180 s, respuesta validada con `schemaRespuestaVision`; toda falla es 503/504 sin filtrar URL ni clave). Los topes

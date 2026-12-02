@@ -115,6 +115,12 @@ sequenceDiagram
         alt Estado no es 'en_desarrollo'
             API-->>FE: 422 Unprocessable<br/>{ error: { code: "UNPROCESSABLE", message: "No se puede promover de '...' a 'piloto'" } }
             FE-->>Analista: Muestra error
+        else Hay tiendas inactivas en la selección
+            API-->>FE: 422 Unprocessable<br/>{ error: { code: "UNPROCESSABLE", message: "Hay tiendas inactivas en la selección", details: { tiendaIds } } }
+            FE-->>Analista: Muestra error
+        else Versión especial y tiendaIds distinto de su tienda dueña (o dueña ambigua/sin resolver)
+            API-->>FE: 422 Unprocessable<br/>{ error: { code: "UNPROCESSABLE", message: "La versión {id} es especial de otra tienda" } }
+            FE-->>Analista: Muestra error
         else
             API->>DB: BEGIN TRANSACTION
             Note over API,DB: Solo línea base: archiva el piloto anterior del mismo tipo,<br/>sus tiendas no elegidas vuelven a la publicada del mismo tipo
@@ -189,24 +195,7 @@ sequenceDiagram
         API-->>FE: 200 OK { asignadas: [...], disponibles: [...] }
         FE-->>Analista: Muestra selector con checkboxes por tienda
 
-        Analista->>FE: Modifica selección de tiendas y guarda
-        FE->>API: PUT /api/versiones/{id}/tiendas<br/>Body: { tienda_ids: [int, ...] }
-
-        API->>DB: SELECT estado FROM PlanogramaVersion WHERE id = @id
-        DB-->>API: estado
-
-        alt Versión archivada
-            API-->>FE: 422 Unprocessable { error: "No se pueden modificar tiendas de una versión archivada" }
-            FE-->>Analista: Muestra error
-        else
-            API->>DB: BEGIN TRANSACTION
-            API->>DB: DELETE FROM VersionTienda WHERE planograma_version_id = @id
-            API->>DB: INSERT INTO VersionTienda (planograma_version_id, tienda_id)<br/>— una fila por tienda seleccionada
-            API->>DB: COMMIT
-            DB-->>API: OK
-            API-->>FE: 200 OK { versionId, tiendas: [{ id, codigo, nombre }] }
-            FE-->>Analista: Muestra lista actualizada de tiendas asignadas
-        end
+        Note over Analista,API: SIP-08: el PUT /versiones/{id}/tiendas ya no existe;<br/>las tiendas se asignan con POST /asignaciones/ediciones (CU-02-05, módulo 15)
     end
 
     %% ════════════════════════════════════════════════════════

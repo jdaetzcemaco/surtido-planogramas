@@ -2,7 +2,7 @@
 
 **Método:** `GET`
 **Ruta:** `/api/v1/versiones/{id}/adjuntos`
-**Actor:** Analista
+**Actor:** Analista / Implementador (restringido)
 **Caso de uso:** CU-09-02
 
 ---
@@ -54,7 +54,7 @@ No requiere que la versión esté en modo editable — la consulta está disponi
 | Código | Condición |
 |--------|-----------|
 | `401 Unauthorized` | JWT ausente. |
-| `404 Not Found` | Versión no existe. |
+| `404 Not Found` | Versión no existe. Para la regla I (sin regla A) también: versión que no es `piloto`/`publicado`, o no montada en ninguna tienda activa del usuario con `FILTRO_TIENDA=bloquear` (con `observar` se registra y pasa). Mensaje idéntico: `Versión {id} no encontrada`, sin `details` (SIP-08). |
 
 ---
 

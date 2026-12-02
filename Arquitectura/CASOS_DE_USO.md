@@ -27,7 +27,7 @@ Actores:
 | CU-02-02 | Crear versión especial por tienda | Analista | Crea una versión derivada de una versión base para una tienda específica. |
 | CU-02-03 | Promover versión a piloto | Analista | Cambia el estado de una versión de `en_desarrollo` a `piloto` y asigna tiendas piloto (al menos una; se permiten tiendas de otro tipo con aviso). Se hace desde Estructura, filtrada al planograma, en una sola operación atómica. |
 | CU-02-04 | Promover versión a publicado | Analista | Aprueba el piloto y publica la versión; la versión anterior pasa a `archivado`. Antes de confirmar, se simula la publicación: la versión queda montada en las tiendas del piloto más las que montaban la publicada anterior del mismo tipo. Requiere que el piloto tenga tiendas. |
-| CU-02-05 | Asignar tiendas a versión | Analista | Agrega o quita tiendas del listado de tiendas que usan una versión. |
+| CU-02-05 | Asignar tiendas a versión | Analista | Agrega o quita tiendas de una versión desde la matriz de Estructura (`POST /asignaciones/ediciones`, módulo 15); ya no hay endpoint propio de versiones. |
 | CU-02-06 | Consultar versiones de un planograma | Analista | Ve el historial de versiones con sus estados y tiendas asignadas. |
 | CU-02-07 | Archivar versión manualmente | Analista | Retira una versión en `borrador`, `en_desarrollo` o `piloto` sin esperar a que otra la reemplace. |
 
@@ -112,10 +112,10 @@ Actores:
 | ID | Nombre | Actor | Descripción |
 |---|---|---|---|
 | CU-09-01 | Agregar adjunto | Analista | Sube un archivo (imagen o PDF) y lo asocia a una versión de planograma. |
-| CU-09-02 | Listar adjuntos | Analista | Consulta los adjuntos de una versión. |
+| CU-09-02 | Listar adjuntos | Analista / Implementador (restringido) | Consulta los adjuntos de una versión. |
 | CU-09-03 | Reemplazar adjunto | Analista | Sube un archivo nuevo que reemplaza el contenido de un adjunto existente, conservando su id. |
 | CU-09-04 | Eliminar adjunto | Analista | Elimina un adjunto de la versión. |
-| CU-09-05 | Descargar adjunto | Analista | Descarga el archivo de un adjunto a través del backend. |
+| CU-09-05 | Descargar adjunto | Analista / Implementador (restringido) | Descarga el archivo con una URL SAS directa a Azure firmada por el backend. |
 
 ---
 

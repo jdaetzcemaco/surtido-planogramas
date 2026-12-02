@@ -1,5 +1,7 @@
 # Contrato: Reemplazar Tiendas Asignadas a una Versión
 
+> **Eliminado (SIP-08, 2026-12-02).** El endpoint ya no existe (responde el 404 de ruta inexistente para cualquier usuario). La asignación de tiendas se hace con `POST /asignaciones/ediciones` (ver `15_asignaciones/POST_asignaciones_ediciones.md`) y, al promover a piloto, con `POST /versiones/{id}/promover`. El texto de abajo se conserva solo como historia.
+
 **Método:** `PUT`  
 **Ruta:** `/api/v1/versiones/{id}/tiendas`  
 **Actor:** Analista  

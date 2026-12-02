@@ -100,7 +100,7 @@ código y estado de ese momento). Acciones:
 | `PILOTO_PUBLICADO` | La misma versión pasa de piloto a publicada (solo automático, al publicar). |
 
 `EdicionAsignacion.origen` es `MANUAL` para este endpoint. Los otros caminos que mueven tiendas
-también auditan: `VERSION` (`PUT /versiones/:id/tiendas`), `PILOTO` y `PUBLICACION`
+también auditan: `VERSION` (histórico: el `PUT /versiones/:id/tiendas` se eliminó en SIP-08), `PILOTO` y `PUBLICACION`
 (`POST /versiones/:id/promover`).
 
 **Promover a piloto desde Estructura no usa este endpoint.** Una versión en desarrollo no es

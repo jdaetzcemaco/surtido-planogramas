@@ -35,7 +35,7 @@ Este endpoint reemplaza a `GET /adjuntos/{id}/descargar`, que hacía streaming d
 
 ## Reglas de negocio
 
-1. El adjunto debe existir; si no, `404`.
+1. El adjunto debe existir; si no, `404`. La regla I (sin regla A) solo descarga adjuntos de versiones `piloto`/`publicado` montadas en alguna de sus tiendas activas (`FILTRO_TIENDA`); si no, el mismo `404 Adjunto {id} no encontrado` y no se firma la URL (SIP-08).
 2. La URL solo permite leer (`sp=r`) ese blob y vence a los **5 minutos**. El front la pide justo antes de abrir o descargar el archivo, nunca la guarda.
 3. La firma fuerza en la respuesta de Azure:
    - `Content-Type`: el `tipoMime` guardado.
@@ -61,7 +61,7 @@ Este endpoint reemplaza a `GET /adjuntos/{id}/descargar`, que hacía streaming d
 |--------|-----------|
 | `400 Bad Request` | `id` no es un entero positivo o `modo` no es `inline` ni `attachment`. |
 | `401 Unauthorized` | JWT ausente. |
-| `404 Not Found` | El adjunto no existe en la BD. |
+| `404 Not Found` | El adjunto no existe en la BD, o la regla I no puede ver su versión (indistinguible). |
 | `503 Service Unavailable` | No se pudo firmar la URL. |
 
 ---

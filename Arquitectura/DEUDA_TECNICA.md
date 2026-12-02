@@ -102,11 +102,16 @@ aquí en la etapa de cierre.
 | DT-86 | `N8N_API_KEY` (y demás secretos del back) en App Settings en texto; mover a Azure Key Vault con referencias `@Microsoft.KeyVault(...)` | Baja | infra | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-87 | Conteo de `AccesoFueraDeTienda` aproximado: el delta en memoria se pierde al reiniciar, escalar o vaciar el caché | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
 | DT-88 | Tienda del implementador guardada por navegador (`localStorage`), no por usuario: en equipos compartidos arranca con la del usuario anterior | Baja | front | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
-| DT-89 | `GET /versiones/:id/adjuntos` y su URL de descarga siguen sin filtro por tienda ni por estado para la regla I. **No pasar PROD a `FILTRO_TIENDA=bloquear` hasta publicar SIP-08** | Media | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta (se cierra con SIP-08) |
+| DT-89 | `GET /versiones/:id/adjuntos` y su URL de descarga siguen sin filtro por tienda ni por estado para la regla I. **No pasar PROD a `FILTRO_TIENDA=bloquear` hasta publicar SIP-08** | Media | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Cerrada (SIP-08, 2026-12-02) |
 | DT-90 | `AccesoFueraDeTienda` guarda números de empleado sin retención automática; depende de limpieza manual (David) | Baja | back · datos | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
 | DT-91 | `GET /tiendas` acepta de regla I parámetros de analista (`estado=todos`, `sinVersionEspecial`…); en `observar` enumeran toda la cadena | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
 | DT-92 | `GET /tiendas/:id/planogramas` no exige tienda activa (a diferencia de implementación/evidencias) | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
 | DT-93 | Otros hooks de listado del front tragan el error y lo muestran como "sin datos" (patrón de `useTiendas` antes de SIP-05/06/07) | Baja | front | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
+| DT-94 | `AccesoFueraDeTienda` no identifica versión/adjunto en los accesos a adjuntos (`codTiendaPedida` es la primera tienda vigente o vacío) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Abierta |
+| DT-95 | Filas `VersionTienda` residuales en versiones no montables (PUT antiguo, piloto archivada a mano, o la fila dueña de una especial en borrador creada por `crearConClon`); inflan `totalTiendas` y apariciones, inertes para adjuntos | Baja | back · datos | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Abierta |
+| DT-96 | Una versión especial promovida a piloto podía montarse en una tienda que no es su dueña | Media | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Cerrada (SIP-08, 2026-12-02) |
+| DT-97 | `GET /versiones/:id/adjuntos` expone `blobContainer`, `blobPath`, `blobUrl` y `subidoPor` a la regla I | Baja | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Abierta |
+| DT-98 | `promoverVersion`/`archivarVersion` validan el estado fuera de la transacción; doble promoción concurrente repite desmontaje y auditoría | Baja | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Abierta |
 
 ## Detalle
 
@@ -149,7 +154,13 @@ El filtro por tienda está implementado (`FILTRO_TIENDA=observar|bloquear`, tabl
 - **DT-91**: restringir los parámetros de analista de `GET /tiendas` para regla I.
 - **DT-92**: exigir tienda activa en `GET /tiendas/:id/planogramas`.
 - **DT-93**: agregar `error` a los demás hooks de listado.
-- DT-89 registrada (decisión 2026-12-02): adjuntos sin filtro hasta SIP-08; condición para pasar PROD a `bloquear`.
+- DT-89 cerrada por SIP-08 (2026-12-02): adjuntos con regla I + versión piloto/publicada + filtro por tienda; ya no bloquea pasar PROD a `bloquear`.
+
+### DT-94 a DT-98 — SIP-08
+- **DT-94**: agregar versión/adjunto al evento de `AccesoFueraDeTienda`.
+- **DT-95**: limpiar filas `VersionTienda` de versiones no montables. Excepción documentada: `crearConClon` escribe la fila dueña de una especial aunque nazca en borrador.
+- **DT-97**: proyectar solo los campos necesarios para la regla I en el listado de adjuntos (revisar `ArchivosVersionModal`).
+- **DT-98**: revalidar el estado dentro de la transacción de promover/archivar (misma familia que DT-20).
 
 ### DT-11 — Acciones con la regla transitoria A
 Solicitar a IT CAO permisos para: archivar planograma; promover, archivar y guardar (cambio de
