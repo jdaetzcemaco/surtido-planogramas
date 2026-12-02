@@ -97,3 +97,5 @@ vista filtra y ordena en el cliente.
 
 > **[SOLID — SRP]**  
 > Si la lógica de `sinVersionEspecial` se vuelve compleja (sub-query con múltiples joins), extraerla a `TiendaRepository.findDisponiblesParaVersionEspecial(planogramaId, versionBaseId, tipo)`.
+
+> **Filtro por tienda del usuario (SIP-06).** Con `FILTRO_TIENDA=bloquear`, un usuario sin la regla A recibe solo las tiendas que CAO le asigna (`200 []` si no tiene ninguna); los filtros `tipo`, `estado` y `sinVersionEspecial` se aplican igual. Con `observar` devuelve todas. Este listado no registra accesos. Ver `Arquitectura/SEGURIDAD_PERMISOS.md` §3.

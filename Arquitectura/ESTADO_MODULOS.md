@@ -199,3 +199,10 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
   adicional (`015_...`, ver convención de nombres en `ESTRUCTURA_BACKEND.md`). Un valor nuevo de
   una columna `varchar` sin CHECK (ej. `Posicion.modo = 'IMPULSO'`) no requiere migración: basta
   con la entidad de dominio (`MODOS` en `posicion.entity.js`) y el tipo del front.
+
+## Acceso por tienda del usuario (SIP-05/06/07, módulos 10, 16 y 17)
+
+- El filtro vive en el caso de uso (`exigirTiendaDelUsuario`, `domain/compartido/accesoTienda.js`); los controllers pasan `accesoTiendaDe(req)`. Ver `SEGURIDAD_PERMISOS.md` §3.
+- Módulo 10: `GET /tiendas` filtra en memoria (ambas ramas); `GET /tiendas/:id/planogramas` da 404 en tienda ajena. Módulo 16: resumen y productos usan `obtenerTiendaDelUsuarioOFallar` como primera llamada. Módulo 17: `EvidenciaImplementacion` se filtra por `tiendaCodigo` (join con `Tienda` en `buscarPorId`); en el DELETE el 404 va antes del 403 de autor.
+- `FILTRO_TIENDA` es obligatoria (sin ella, 503 en toda `/api/v1`). Registro `AccesoFueraDeTienda` (migración 019): contiene números de empleado, **sin retención automática**; la limpieza es manual (David): `DELETE FROM AccesoFueraDeTienda WHERE fecha < @corte` con parámetro. El script DEV→PROD ignora esta tabla.
+- Front: `TiendaImplementadorProvider` consulta `GET /tiendas?estado=activo` una vez (solo modo implementador), preselecciona si hay una sola tienda y muestra "No tienes tiendas asignadas" si no hay ninguna.

@@ -53,6 +53,17 @@ permisos que CAO entrega en `validar_token`. Implementada en el plan `2026-10-12
 
 `requierePermiso` lanza al construirse si recibe una lista vacía o un código fuera del catálogo.
 
+### Regla por tienda (SIP-05/06/07)
+
+Sobre la regla I se agrega el filtro por tienda: `puedeOperarTienda(usuario, codigoTienda)` (`domain/compartido/permisos.js`) es `true` para la regla A completa y, para el resto, solo si el código de la tienda (normalizado, de la BD, nunca de la URL) está en `usuario.tiendas[].cod_tienda`. Falla cerrado. Se aplica en el **caso de uso** (`exigirTiendaDelUsuario`, `domain/compartido/accesoTienda.js`) justo después de cargar la tienda o evidencia y antes de cualquier otra lectura o escritura. Una tienda o evidencia ajena responde el mismo 404 que un recurso inexistente. `GET /tiendas` filtra el resultado en memoria y no registra.
+
+Variable obligatoria `FILTRO_TIENDA` (sin valor por defecto):
+- `observar`: deja pasar y registra el intento en `AccesoFueraDeTienda` (número de empleado, tienda pedida, ruta plantilla, método, conteo diario; sin nombres ni correos).
+- `bloquear`: responde 404 y también registra.
+- Ausente o inválida: la API arranca en modo degradado y todo `/api/v1/*` (incluido `/health`) responde `503 SERVICIO_NO_DISPONIBLE`.
+
+Matriz por tienda (todas bajo la regla I, más el filtro): `GET /tiendas` (filtra la lista), `GET /tiendas/:id/planogramas`, `GET /tiendas/:id/implementacion`, `GET /tiendas/:id/implementacion/productos`, `GET` y `POST /tiendas/:id/versiones/:versionId/evidencias`, `GET /evidencias/:id/descargar`, `DELETE /evidencias/:id`.
+
 ## 4. Matriz endpoint → regla
 
 Fuente de verdad: `back/src/infrastructure/http/routes/*.routes.js`, verificada por
@@ -141,14 +152,16 @@ tapados por A.
 
 ## 8. Despliegue (orden obligatorio)
 
+`FILTRO_TIENDA=observar` debe estar en App Settings de DEV y PROD **antes** de publicar el código (sin ella la API responde 503). Se pasa a `bloquear` solo tras revisar `AccesoFueraDeTienda`. La migración 019 se aplica con confirmación de David al publicar a cada ambiente.
+
 `CAO_COD_MODULO=PLANOGRAMA` se cambia en Azure **después** de que el código esté desplegado, nunca
 antes (con el código viejo un usuario de tienda tendría escritura total; al revés, todos reciben 403:
 seguro). Detalle y checklist en `DESPLIEGUE_AZURE.md` §6.
 
 ## 9. Deuda relacionada
 
-DT-01 (parcial), DT-10 (sin filtro por tienda), DT-11 (acciones con regla A), DT-12 (evidencias de
-cualquier tienda), DT-13 (nombre del perfil de tienda), DT-14 (revocación hasta 2 min), DT-15 (timeout
+DT-01 (parcial), DT-10 (filtro por tienda: parcial, falta pasar PROD a `bloquear`), DT-11 (acciones con regla A), DT-12 (evidencias de
+cualquier tienda: parcial; el borrado físico sigue sin auditoría), DT-87 a DT-93 (SIP-05/06/07), DT-13 (nombre del perfil de tienda), DT-14 (revocación hasta 2 min), DT-15 (timeout
 a CAO), DT-16 (parseo de body antes de autenticar), DT-17 a DT-19 (front y Postman), DT-47 (limitadores por IP sin `trust proxy`). Ver
 `DEUDA_TECNICA.md`.
 

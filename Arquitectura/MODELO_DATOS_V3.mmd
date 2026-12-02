@@ -197,6 +197,21 @@ erDiagram
 
     %% Migración 010. Tablas append-only: nunca se actualizan ni se borran.
     %% EdicionAsignacion = un grupo de cambios guardados juntos (fecha, usuario y motivo comunes).
+    %% Migración 019 (pendiente de aplicar). Registro de accesos a tiendas ajenas (SIP-05/06/07). Sin FK; sin retención automática.
+    AccesoFueraDeTienda {
+        int         id                  PK  "int NOT NULL IDENTITY"
+        nvarchar    numero_empleado         "nvarchar(50) NOT NULL"
+        nvarchar    cod_tienda_pedida       "nvarchar(20) NOT NULL"
+        nvarchar    tiendas_usuario         "nvarchar(500) NOT NULL"
+        nvarchar    ruta                    "nvarchar(150) NOT NULL"
+        nvarchar    metodo                  "nvarchar(10) NOT NULL"
+        nvarchar    modo                    "nvarchar(10) NOT NULL"
+        date        fecha                   "date NOT NULL (UQ con empleado, tienda, ruta, método)"
+        datetime2   primer_acceso           "datetime2 NOT NULL"
+        datetime2   ultimo_acceso           "datetime2 NOT NULL"
+        int         conteo                  "int NOT NULL default 1"
+    }
+
     EdicionAsignacion {
         int         id              PK  "int NOT NULL IDENTITY"
         datetime2   fecha               "datetime2 NOT NULL default getdate()"

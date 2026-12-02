@@ -40,3 +40,7 @@ Endpoints:
 | `POST` | `/tiendas/{tiendaId}/versiones/{versionId}/evidencias` | `POST_evidencias_agregar.md` |
 | `GET` | `/evidencias/{id}/descargar` | `GET_evidencias_descargar.md` |
 | `DELETE` | `/evidencias/{id}` | `DELETE_evidencias_eliminar.md` |
+
+## Filtro por tienda del usuario (SIP-05/06/07)
+
+Listar, subir, descargar y eliminar evidencias exigen que la tienda de la evidencia sea una de las que CAO asigna al usuario (salvo regla A). Tienda o evidencia ajena = el mismo 404 que un recurso inexistente; con `FILTRO_TIENDA=observar` solo se registra. En la subida el filtro se aplica antes de decodificar el archivo, subir el blob o crear la fila.

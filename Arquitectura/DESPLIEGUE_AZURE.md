@@ -48,6 +48,11 @@ rama local que siga al fork. La antigua rama `deploy-fork` ya se eliminó y no s
 
 Solo cuando el usuario lo pida.
 
+**Paso 0 (obligatorio, SIP-05/06/07):** antes del push al fork, cargar `FILTRO_TIENDA=observar` en App
+Settings de `planogramas-api-dev` y aplicar la migración 019 en DEV (con confirmación de David). Sin la
+variable toda `/api/v1/*` responde 503; si el *Health check* de App Service apunta a `/api/v1/health`,
+revisarlo (o desactivarlo) porque en modo degradado reciclaría la instancia en bucle.
+
 ```bash
 # 1. El cambio ya está commiteado en develop (directo o por merge de una rama feature/...).
 git checkout develop
@@ -67,6 +72,10 @@ git rev-parse --short origin/develop fork/develop
 
 Solo cuando el usuario lo pida **explícitamente para prod**. Prod siempre sale de lo que ya está en
 `develop`; lo normal es haberlo publicado y probado en DEV antes.
+
+**Paso 0 (obligatorio, SIP-05/06/07):** antes del push al fork, cargar `FILTRO_TIENDA` (`observar` al
+inicio) en App Settings de `planogramas-api-prod`, aplicar la migración 019 en PROD (`npm run migrate:prod`,
+con confirmación de David) y revisar el *Health check* de App Service (ver §6).
 
 ```bash
 # 1. Promover develop → main en origin (fast-forward: main queda idéntica a develop).
@@ -132,6 +141,7 @@ el script se detiene en el siguiente punto seguro y revierte; si cayó durante e
 
 Checklist (solo tras aprobación del usuario):
 
+0. **FILTRO_TIENDA** cargada en App Settings de prod y migración 019 aplicada (ver paso 0 de §4).
 1. **O1** Portal: `planogramas-api-prod` con `NODE_ENV=production`, sin `PRUEBAS_HABILITADAS=true`,
    `AZURE_STORAGE_CONTAINER_ADJUNTOS=adjuntos` en `planogramasstorage`. `conexion.prod.json` con el
    login de administración. Confirmar que nadie edita DEV durante la ventana.
@@ -177,6 +187,7 @@ reinicia la app y no requiere redeploy.
 | `CORS_ORIGIN` | URL del Static Web App del mismo ambiente. |
 | `JWT_TENANT_ID`, `JWT_AUDIENCE` | Entra ID. |
 | `CAO_BASE_URL`, `CAO_COD_MODULO` | Validación del token de usuario (CAO, `/auth/validar_token`) y renovación de su sesión (`/auth/keepalive`). `CAO_COD_MODULO` debe ser `PLANOGRAMA` (de él salen los permisos PLA001–PLA010); ver el orden obligatorio abajo. |
+| `FILTRO_TIENDA` | **Obligatoria**, sin valor por defecto: `observar` (registra accesos a tiendas ajenas sin bloquear) o `bloquear` (404). **Cargarla en App Settings de DEV y PROD ANTES del push al fork**: sin ella toda `/api/v1/*` responde 503. Aviso: si el *Health check* de App Service apunta a `/api/v1/health`, en modo degradado reciclará la instancia en bucle. Pasar a `bloquear` solo tras revisar `AccesoFueraDeTienda`. Aplicar la migración 019 (tabla `AccesoFueraDeTienda`) al publicar a cada ambiente, con confirmación de David. |
 | `CATI_BASE_URL`, `CATI_API_KEY` | Catálogo y jerarquía. |
 | `OPENIA_TOKEN`, `OPENAI_MODEL` | Agentes de `back/src/agents/`. |
 | `N8N_VISION_WEBHOOK_URL`, `N8N_API_KEY`, `N8N_AUTH_HEADER_NAME` | Extractor visual (`POST /agente-extractor/vision`): URL https del webhook de n8n (sensible), secreto del Header Auth y nombre del header (`SIP`). **Desplegar el back con estas variables antes o junto con el front**: sin ellas el extractor responde 503. Estado: **DEV configurado (2026-12-01)**; PROD pendiente. Futuro: Key Vault (DT-86). |

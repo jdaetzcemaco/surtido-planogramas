@@ -14,7 +14,7 @@ aquí en la etapa de cierre.
 
 | ID | Título | Severidad | Área | Detectada | Estado |
 |----|--------|-----------|------|-----------|--------|
-| DT-01 | Autorización por permisos/tiendas de CAO (permisos resueltos; falta el filtro por tienda) | Crítica | back | 2026-10-12 · configuración de `/desarrollo` | Parcial (permisos resueltos 2026-10-12, plan `2026-10-12-permisos-cao`); falta el filtro por tienda (DT-10) |
+| DT-01 | Autorización por permisos/tiendas de CAO (permisos resueltos; falta el filtro por tienda) | Crítica | back | 2026-10-12 · configuración de `/desarrollo` | Parcial (permisos resueltos 2026-10-12; filtro por tienda implementado en SIP-05/06/07, se cierra con PROD en `bloquear`) |
 | DT-02 | 78 archivos CSS con valores fuera de los tokens (lista legacy en `front/.stylelintrc.json`) | Media | front | 2026-10-12 · reglas de stylelint | Abierta |
 | DT-03 | `listarPlanogramas` devuelve `pageSize: NaN` si recibe un valor no numérico | Baja | back | 2026-10-12 · pruebas de dominio | Abierta |
 | DT-04 | Sin tokens de escala tipográfica ni de espaciado | Media | front | 2026-10-12 · configuración de `/desarrollo` | Abierta |
@@ -23,9 +23,9 @@ aquí en la etapa de cierre.
 | DT-07 | `adjuntos` (13) y `agente-extractor` (salvo `/vision`, que ya tiene Postman; faltan `mensaje`, `imagen`, `facings` y `pdf-planograma`) sin carpeta de pruebas Postman | Media | back | 2026-10-12 · `CLAUDE.md` | Abierta |
 | DT-08 | Estado de migraciones de PROD sin verificar | Alta | BD | 2026-10-12 · `CLAUDE.md` | Resuelta (2026-10-16: PROD verificado y en `017_indices_consolidado.js`, aplicada con `npm run migrate:prod`) |
 | DT-09 | El workflow de API PROD instala devDependencies y usa `actions/setup-node@v3` (DEV usa `--omit=dev` y v4) | Baja | CI | 2026-10-12 · configuración de `/desarrollo` | Abierta |
-| DT-10 | Sin filtro por tienda del usuario en los endpoints I | Alta | back · front | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
+| DT-10 | Sin filtro por tienda del usuario en los endpoints I | Alta | back · front | 2026-10-12 · plan `2026-10-12-permisos-cao` | Parcial (SIP-05/06/07: filtro por tienda implementado; se cierra con PROD en `bloquear`) |
 | DT-11 | Acciones con la regla transitoria A sin permiso propio en CAO | Media | back · front | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
-| DT-12 | Evidencias de cualquier tienda: lectura, carga y borrado por el usuario de tienda | Media | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
+| DT-12 | Evidencias de cualquier tienda: lectura, carga y borrado por el usuario de tienda | Media | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Parcial (filtro por tienda en SIP-05/07; queda el borrado físico sin auditoría) |
 | DT-13 | Nombre provisional del perfil de tienda (`TIENDA-EST`) | Baja | back · docs | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
 | DT-14 | La revocación de permisos tarda hasta 2 min (caché de CAO) | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta (aceptada) |
 | DT-15 | `fetch` a CAO sin timeout y `details` del 503 con `causa.message` | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
@@ -100,6 +100,13 @@ aquí en la etapa de cierre.
 | DT-84 | Timeouts de CAO/CATI sin `AbortSignal.timeout` uniforme (resto de H5; `catiClient` solo lo aplica con `timeoutMs`) | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-85 | `ENDPOINTS.md` y `Contratos/` no documentan `mensaje`, `imagen`, `facings` ni `pdf-planograma` de `agente-extractor` | Baja | docs | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-86 | `N8N_API_KEY` (y demás secretos del back) en App Settings en texto; mover a Azure Key Vault con referencias `@Microsoft.KeyVault(...)` | Baja | infra | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-87 | Conteo de `AccesoFueraDeTienda` aproximado: el delta en memoria se pierde al reiniciar, escalar o vaciar el caché | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
+| DT-88 | Tienda del implementador guardada por navegador (`localStorage`), no por usuario: en equipos compartidos arranca con la del usuario anterior | Baja | front | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
+| DT-89 | `GET /versiones/:id/adjuntos` y su URL de descarga siguen sin filtro por tienda ni por estado para la regla I. **No pasar PROD a `FILTRO_TIENDA=bloquear` hasta publicar SIP-08** | Media | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta (se cierra con SIP-08) |
+| DT-90 | `AccesoFueraDeTienda` guarda números de empleado sin retención automática; depende de limpieza manual (David) | Baja | back · datos | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
+| DT-91 | `GET /tiendas` acepta de regla I parámetros de analista (`estado=todos`, `sinVersionEspecial`…); en `observar` enumeran toda la cadena | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
+| DT-92 | `GET /tiendas/:id/planogramas` no exige tienda activa (a diferencia de implementación/evidencias) | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
+| DT-93 | Otros hooks de listado del front tragan el error y lo muestran como "sin datos" (patrón de `useTiendas` antes de SIP-05/06/07) | Baja | front | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
 
 ## Detalle
 
@@ -131,6 +138,18 @@ elige cualquier tienda en el chip. Depende de que CAO actualice `tiendas` por us
 la sesión). Al resolverlo, DT-01 se cierra. El Consolidado Tiendas (`/consolidado/*`, módulo 21) muestra todas las
 tiendas porque es solo de analista (regla A); no abrirlo a implementadores sin intersecar `cargarBase({ tiendaIds })`
 con `req.usuario.tiendas`.
+
+### DT-10 / DT-12 — estado tras SIP-05/06/07 (2026-12-02)
+El filtro por tienda está implementado (`FILTRO_TIENDA=observar|bloquear`, tabla `AccesoFueraDeTienda`). Pasan a **Parcial** y se cierran cuando PROD esté en `bloquear`. DT-12 conserva el borrado físico sin auditoría.
+
+### DT-87 a DT-93 — Filtro por tienda (SIP-05/06/07)
+- **DT-87**: el caché envía deltas cada 5 min; lo pendiente en memoria se pierde al reiniciar o escalar.
+- **DT-88**: la tienda elegida vive en `localStorage` del navegador.
+- **DT-90**: sin purga automática; limpieza manual con `DELETE FROM AccesoFueraDeTienda WHERE fecha < @corte` (parametrizado).
+- **DT-91**: restringir los parámetros de analista de `GET /tiendas` para regla I.
+- **DT-92**: exigir tienda activa en `GET /tiendas/:id/planogramas`.
+- **DT-93**: agregar `error` a los demás hooks de listado.
+- DT-89 registrada (decisión 2026-12-02): adjuntos sin filtro hasta SIP-08; condición para pasar PROD a `bloquear`.
 
 ### DT-11 — Acciones con la regla transitoria A
 Solicitar a IT CAO permisos para: archivar planograma; promover, archivar y guardar (cambio de

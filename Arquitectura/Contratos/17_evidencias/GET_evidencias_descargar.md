@@ -24,3 +24,5 @@ muestra como miniatura con un object URL.
 | `401` | — | JWT ausente o inválido. |
 | `404` | `NOT_FOUND` | No existe la evidencia. |
 | `503` | `SERVICE_UNAVAILABLE` | Azure Blob no disponible. |
+
+> **Filtro por tienda del usuario (SIP-05/06/07).** Con `FILTRO_TIENDA=bloquear`, un usuario sin la regla A solo opera sobre las tiendas que CAO le asigna (`usuario.tiendas[].cod_tienda`); una tienda o evidencia ajena responde el **mismo 404** que un recurso inexistente (indistinguible). Con `observar` responde como siempre y registra el intento en `AccesoFueraDeTienda`. El analista (regla A completa) no se ve afectado. Ver `Arquitectura/SEGURIDAD_PERMISOS.md` §3.

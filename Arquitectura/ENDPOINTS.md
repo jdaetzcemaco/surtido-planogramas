@@ -300,3 +300,5 @@ Vista de solo lectura del analista (Productos → Por tienda): todas las combina
 - **Paginación**: los endpoints de listado retornan `{ data: [], total, page, pageSize }`.
 - **Partial update**: todos los `PATCH` aceptan solo los campos enviados; los omitidos no se modifican.
 - **Pruebas**: cada módulo listado aquí debe tener su carpeta equivalente en la colección Postman — ver [[ESTANDAR_PRUEBAS_POSTMAN]].
+
+> **Filtro por tienda (SIP-05/06/07).** `GET /tiendas`, `GET /tiendas/:id/planogramas`, `GET /tiendas/:id/implementacion[/productos]`, las 4 rutas de evidencias y: un usuario sin regla A solo opera sobre las tiendas que CAO le asigna; con `FILTRO_TIENDA=bloquear` una tienda o evidencia ajena responde el mismo 404 que una inexistente. Sin `FILTRO_TIENDA` toda `/api/v1/*` responde `503 SERVICIO_NO_DISPONIBLE`. Ver `SEGURIDAD_PERMISOS.md` §3.

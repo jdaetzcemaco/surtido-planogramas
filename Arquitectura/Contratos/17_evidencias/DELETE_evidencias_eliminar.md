@@ -34,3 +34,6 @@ reportada por otra persona no se borra desde la tienda.
 | `401` | — | JWT ausente o inválido. |
 | `403` | `FORBIDDEN` | La foto la subió otro usuario. |
 | `404` | `NOT_FOUND` | No existe la evidencia. |
+
+> **Filtro por tienda del usuario (SIP-05/06/07).** Con `FILTRO_TIENDA=bloquear`, un usuario sin la regla A solo opera sobre las tiendas que CAO le asigna (`usuario.tiendas[].cod_tienda`); una tienda o evidencia ajena responde el **mismo 404** que un recurso inexistente (indistinguible). Con `observar` responde como siempre y registra el intento en `AccesoFueraDeTienda`. El analista (regla A completa) no se ve afectado. Ver `Arquitectura/SEGURIDAD_PERMISOS.md` §3.
+> En `DELETE /evidencias/:id` el 404 por tienda ajena va **antes** del 403 de autor: una evidencia ajena no se puede borrar ni siendo su autor.
