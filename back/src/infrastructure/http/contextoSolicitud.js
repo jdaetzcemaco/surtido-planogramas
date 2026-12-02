@@ -18,7 +18,7 @@ function ejecutarConContexto(datos, fn) {
   return almacen.run(datos, fn);
 }
 
-/** @returns {{ tokenCAO: string, usuario: object } | undefined} */
+/** @returns {{ tokenCAO: string, usuario: object, corridaPrueba?: { id: string, usuario: string } } | undefined} */
 function obtenerContexto() {
   return almacen.getStore();
 }

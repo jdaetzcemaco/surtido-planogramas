@@ -5,6 +5,8 @@ const assert                  = require('node:assert/strict');
 const express                 = require('express');
 const path                    = require('node:path');
 
+process.env.NODE_ENV = 'test'; // obligatoria y exacta: sin ella env.js queda en modo degradado (SIP-13)
+
 const SRC = path.join(__dirname, '../../src');
 let llamadas = 0;
 const rutaCliente = require.resolve(path.join(SRC, 'infrastructure/n8n/n8nVisionClient.js'));

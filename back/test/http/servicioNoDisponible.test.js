@@ -5,6 +5,7 @@ const http = require('node:http');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
+process.env.NODE_ENV = 'test'; // SIP-13: obligatoria y exacta
 const { crearServicioNoDisponible } = require('../../src/infrastructure/http/middlewares/servicioNoDisponible');
 
 async function conServidor(variablesInvalidas, fn) {
@@ -53,4 +54,27 @@ test('sin variables inválidas la petición llega al siguiente middleware', asyn
     assert.equal(res.status, 200);
     assert.equal(contador.router, 1);
   });
+});
+
+// SIP-13 (C2, A8): NODE_ENV ausente o inválida → 503 genérico, sin nombrar la variable, y /pruebas no responde.
+test('NODE_ENV inválida: health y /pruebas/limpieza responden 503 sin nombrar la variable', async () => {
+  await conServidor(['NODE_ENV'], async (base, contador) => {
+    const peticiones = [
+      fetch(`${base}/health`),
+      fetch(`${base}/pruebas/limpieza`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
+    ];
+    for (const p of peticiones) {
+      const res = await p;
+      assert.equal(res.status, 503);
+      const texto = await res.text();
+      assert.equal(JSON.parse(texto).error.code, 'SERVICIO_NO_DISPONIBLE');
+      assert.ok(!texto.includes('NODE_ENV'));
+    }
+    assert.equal(contador.router, 0);
+  });
+});
+
+test('mensajeVariablesInvalidas nombra NODE_ENV en el log', () => {
+  const { mensajeVariablesInvalidas } = require('../../src/config/variablesObligatorias');
+  assert.ok(mensajeVariablesInvalidas(['NODE_ENV']).includes('NODE_ENV'));
 });

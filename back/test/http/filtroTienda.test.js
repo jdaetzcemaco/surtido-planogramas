@@ -8,6 +8,7 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 
 process.env.CAO_BASE_URL = process.env.CAO_BASE_URL || 'http://cao.test';
+process.env.NODE_ENV = 'test'; // obligatoria y exacta: sin ella env.js queda en modo degradado (SIP-13)
 process.env.FILTRO_TIENDA = 'bloquear'; // obligatoria: sin ella toda la API respondería 503 (C-22)
 
 const SRC = path.join(__dirname, '../../src');

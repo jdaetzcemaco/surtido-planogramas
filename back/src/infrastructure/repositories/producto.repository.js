@@ -14,6 +14,8 @@
 
 const db = require('../db/connection');
 const catiClient = require('../cati/catiClient');
+const { TABLAS } = require('../../domain/pruebas/datoPrueba.entity');
+const { registrarSiHayCorrida, borrarMarcaHuerfana } = require('./datoPrueba');
 
 const { MODOS_APARICION } = require('../../domain/producto/producto.entity');
 
@@ -81,8 +83,12 @@ async function existe(sku) {
 
 // ─── crearDesdeCati ──────────────────────────────────────────────────────────
 
-async function crearDesdeCati(datosCati) {
-  await db(TABLA_PRODUCTO).insert({
+/**
+ * Parte transaccional de `crearDesdeCati`. El INSERT acaba de probar que el SKU no existía: toda
+ * marca previa de DatoPrueba para ese SKU es huérfana y se borra siempre antes de registrar (C10).
+ */
+async function insertarProductoCati(trx, datosCati) {
+  await trx(TABLA_PRODUCTO).insert({
     sku:                 datosCati.sku,
     nombre:              datosCati.nombre || datosCati.sku,
     marca:               datosCati.marca,
@@ -96,6 +102,12 @@ async function crearDesdeCati(datosCati) {
     precio:              datosCati.precio,
     imagen_url:          datosCati.imagen_url,
   });
+  await borrarMarcaHuerfana(trx, TABLAS.PRODUCTO, datosCati.sku);
+  await registrarSiHayCorrida(trx, TABLAS.PRODUCTO, datosCati.sku);
+}
+
+async function crearDesdeCati(datosCati) {
+  await db.transaction((trx) => insertarProductoCati(trx, datosCati));
 }
 
 // ─── buscarPorSku ────────────────────────────────────────────────────────────
@@ -245,6 +257,7 @@ async function listarApariciones(sku) {
 module.exports = {
   existe,
   crearDesdeCati,
+  insertarProductoCati,
   asegurarExistencia,
   buscarPorSku,
   actualizarDimensiones,

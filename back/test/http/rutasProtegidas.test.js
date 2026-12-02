@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+process.env.NODE_ENV = 'test'; // obligatoria y exacta: sin ella env.js queda en modo degradado (SIP-13)
+
 const DIR = path.join(__dirname, '../../src/infrastructure/http/routes');
 const EXCEPCIONES = ['auth.routes.js'];
 const conRegla = (capa) => capa.handle?.reglaAutorizacion !== undefined;

@@ -17,9 +17,22 @@ function leerObligatoriaEnumerada(nombre, validos, fuente) {
   return validos.includes(valor) ? valor : null;
 }
 
+/**
+ * Igual que leerObligatoriaEnumerada pero EXACTA: sin trim ni minúsculas. Para NODE_ENV, que Express
+ * y otras librerías leen crudo de process.env: `Production` o ` production ` deben ser inválidas.
+ * @param {string} nombre
+ * @param {string[]} validos
+ * @param {object} fuente
+ * @returns {string|null}
+ */
+function leerObligatoriaExacta(nombre, validos, fuente) {
+  const valor = fuente?.[nombre];
+  return typeof valor === 'string' && validos.includes(valor) ? valor : null;
+}
+
 /** Texto del log de arranque. Solo nombres de variables: nunca sus valores. */
 function mensajeVariablesInvalidas(nombres) {
   return `[config] Variables obligatorias ausentes o inválidas: ${nombres.join(', ')}. La API responde 503.`;
 }
 
-module.exports = { leerObligatoriaEnumerada, mensajeVariablesInvalidas };
+module.exports = { leerObligatoriaEnumerada, leerObligatoriaExacta, mensajeVariablesInvalidas };

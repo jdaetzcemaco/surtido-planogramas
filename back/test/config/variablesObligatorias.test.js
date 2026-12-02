@@ -1,6 +1,6 @@
 const test   = require('node:test');
 const assert = require('node:assert/strict');
-const { leerObligatoriaEnumerada, mensajeVariablesInvalidas } = require('../../src/config/variablesObligatorias');
+const { leerObligatoriaEnumerada, leerObligatoriaExacta, mensajeVariablesInvalidas } = require('../../src/config/variablesObligatorias');
 
 const VALIDOS = ['observar', 'bloquear'];
 
@@ -23,4 +23,28 @@ test('mensajeVariablesInvalidas incluye el nombre y nunca el valor', () => {
   const msg = mensajeVariablesInvalidas(['FILTRO_TIENDA']);
   assert.ok(msg.includes('FILTRO_TIENDA'));
   assert.ok(!msg.includes(valor));
+});
+
+const ENTORNOS = ['development', 'test', 'production'];
+
+test('leerObligatoriaExacta acepta solo los valores exactos', () => {
+  for (const v of ENTORNOS) assert.equal(leerObligatoriaExacta('NODE_ENV', ENTORNOS, { NODE_ENV: v }), v);
+});
+
+test('leerObligatoriaExacta rechaza ausentes, vacíos y variantes (sin trim ni minúsculas)', () => {
+  for (const v of [undefined, '', 'Production', 'PRODUCTION', ' production ', 'prod']) {
+    assert.equal(leerObligatoriaExacta('NODE_ENV', ENTORNOS, { NODE_ENV: v }), null, String(v));
+  }
+  assert.equal(leerObligatoriaExacta('NODE_ENV', ENTORNOS, undefined), null);
+  assert.equal(leerObligatoriaExacta('NODE_ENV', ENTORNOS, { NODE_ENV: 1 }), null);
+});
+
+test('leerObligatoriaExacta no lee process.env', () => {
+  const previo = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.equal(leerObligatoriaExacta('NODE_ENV', ENTORNOS, {}), null);
+  } finally {
+    if (previo === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previo;
+  }
 });

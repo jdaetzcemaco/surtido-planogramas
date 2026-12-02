@@ -4,6 +4,8 @@
  */
 
 const db = require('../db/connection');
+const { TABLAS } = require('../../domain/pruebas/datoPrueba.entity');
+const { registrarSiHayCorrida } = require('./datoPrueba');
 
 const TABLA_TIENDA         = 'Tienda';
 const TABLA_VERSION_TIENDA = 'VersionTienda';
@@ -121,8 +123,16 @@ async function existeCodigo(codigo, excluirId) {
 
 // ─── crear ───────────────────────────────────────────────────────────────────
 
+/** Parte transaccional de `crear`: INSERT + marca de la corrida de pruebas (SIP-13). */
+async function insertarTienda(trx, tienda) {
+  const [{ id }] = await trx(TABLA_TIENDA).insert(aColumnas(tienda)).returning('id');
+  await registrarSiHayCorrida(trx, TABLAS.TIENDA, id);
+  return id;
+}
+
 async function crear(tienda) {
-  const [{ id }] = await db(TABLA_TIENDA).insert(aColumnas(tienda)).returning('id');
+  const id = await db.transaction((trx) => insertarTienda(trx, tienda));
+  // obtenerDetalle usa la conexión global: se llama tras el commit, no dentro de la transacción.
   return obtenerDetalle(id);
 }
 
@@ -190,6 +200,7 @@ module.exports = {
   obtenerDetalle,
   existeCodigo,
   crear,
+  insertarTienda,
   editar,
   listarPlanogramasPublicados,
 };

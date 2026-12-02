@@ -35,6 +35,8 @@ jobs:
 
       - name: Pruebas automatizadas
         working-directory: back
+        env:
+          NODE_ENV: test
         run: npm test
 
       - name: Upload artifact for deployment job

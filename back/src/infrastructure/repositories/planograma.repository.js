@@ -5,6 +5,8 @@
 
 const db      = require('../db/connection');
 const { ESTADOS } = require('../../domain/planograma/planograma.entity');
+const { TABLAS } = require('../../domain/pruebas/datoPrueba.entity');
+const { registrarSiHayCorrida } = require('./datoPrueba');
 
 const TABLA_PLANOGRAMA          = 'Planograma';
 const TABLA_SUBCATEGORIA        = 'PlanogramaSubcategoria';
@@ -66,17 +68,21 @@ async function listar({ departamento, estado, search, page, pageSize }) {
 
 // ─── crear ───────────────────────────────────────────────────────────────────
 
+/** Parte transaccional de `crear`: planograma + subcategorías + marca de la corrida de pruebas (SIP-13). */
+async function insertarPlanograma(trx, planograma, subcategorias) {
+  const [{ id }] = await trx(TABLA_PLANOGRAMA).insert(planograma).returning('id');
+
+  if (subcategorias.length > 0) {
+    const filas = subcategorias.map((s) => ({ planograma_id: id, subcategoria: s }));
+    await trx(TABLA_SUBCATEGORIA).insert(filas);
+  }
+
+  await registrarSiHayCorrida(trx, TABLAS.PLANOGRAMA, id);
+  return id;
+}
+
 async function crear(planograma, subcategorias) {
-  return db.transaction(async (trx) => {
-    const [{ id }] = await trx(TABLA_PLANOGRAMA).insert(planograma).returning('id');
-
-    if (subcategorias.length > 0) {
-      const filas = subcategorias.map((s) => ({ planograma_id: id, subcategoria: s }));
-      await trx(TABLA_SUBCATEGORIA).insert(filas);
-    }
-
-    return id;
-  });
+  return db.transaction((trx) => insertarPlanograma(trx, planograma, subcategorias));
 }
 
 // ─── buscarPorId ─────────────────────────────────────────────────────────────
@@ -185,6 +191,7 @@ async function tieneVersionesPublicadas(planogramaId) {
 module.exports = {
   listar,
   crear,
+  insertarPlanograma,
   buscarPorId,
   actualizar,
   archivar,

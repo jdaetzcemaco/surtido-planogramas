@@ -17,7 +17,8 @@ const BASE_URL_DESTINO = `https://${CUENTA_BLOB}.blob.core.windows.net/${CONTENE
 
 // Tablas propias de cada ambiente: no se migran ni cuentan como "tabla extra en PROD".
 // AccesoFueraDeTienda contiene números de empleado y es el registro de accesos de ese ambiente.
-const TABLAS_EXCLUIDAS = Object.freeze(['AccesoFueraDeTienda']);
+// DatoPrueba (SIP-13) marca datos de pruebas Postman de DEV: en PROD queda vacía y no se copia.
+const TABLAS_EXCLUIDAS = Object.freeze(['AccesoFueraDeTienda', 'DatoPrueba']);
 
 // Orden topológico de carga; el vaciado usa el inverso.
 const ORDEN_TABLAS = [

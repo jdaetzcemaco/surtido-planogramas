@@ -9,12 +9,17 @@
  * góndola/nivel/posición en borrador, una versión piloto con errores bloqueantes y una evidencia
  * subida por otro usuario.
  *
- * eliminarDatos borra los planogramas y tiendas que la corrida creó con todo lo que cuelga de
- * ellos (versiones, góndolas, adjuntos, evidencias, asignaciones y su auditoría) y los productos /
- * accesorios fixture que ya no estén referenciados.
+ * Todo lo que crea una corrida (fixtures y entidades creadas por la API con X-Corrida-Prueba) queda
+ * registrado en DatoPrueba (SIP-13). eliminarDatos borra SOLO los planogramas y tiendas registrados
+ * por la misma corrida y el mismo usuario, con todo lo que cuelga de ellos (versiones, góndolas,
+ * adjuntos, evidencias, asignaciones y su auditoría), y los productos / accesorios registrados que
+ * ya no estén referenciados. Como defensa en profundidad (C8) listarBlobs y eliminarDatos vuelven a
+ * acotar las listas a lo registrado antes de consultar.
  */
 
 const db = require('../db/connection');
+const { TABLAS, separarPorRegistro } = require('../../domain/pruebas/datoPrueba.entity');
+const { registrarSiHayCorrida, borrarMarcaHuerfana } = require('./datoPrueba');
 
 const SKU_FIXTURE                  = 'SKU-FIXTURE-GONDOLA';
 const SKU_FIXTURE_SIN_DIMENSIONES  = 'SKU-FIXTURE-SIN-DIMENSIONES';
@@ -25,25 +30,33 @@ const CONTENEDOR_SIN_BLOB          = 'fixture-sin-blob'; // la evidencia fixture
 
 // ─── sembrarFixtures ─────────────────────────────────────────────────────────
 
+/** Solo marca el producto si lo insertó: uno que ya existía no es de la corrida (C6). */
 async function asegurarProducto(trx, producto) {
   const existe = await trx('Producto').where('sku', producto.sku).first('sku');
-  if (!existe) await trx('Producto').insert(producto);
+  if (existe) return false;
+
+  await trx('Producto').insert(producto);
+  await borrarMarcaHuerfana(trx, TABLAS.PRODUCTO, producto.sku);
+  await registrarSiHayCorrida(trx, TABLAS.PRODUCTO, producto.sku);
+  return true;
 }
 
 async function asegurarAccesorio(trx) {
   const existente = await trx('Accesorio').where('codigo', CODIGO_ACCESORIO_FIXTURE).first('id');
-  if (existente) return existente.id;
+  if (existente) return { id: existente.id, insertado: false };
 
   const [{ id }] = await trx('Accesorio').insert({
     codigo: CODIGO_ACCESORIO_FIXTURE, nombre: 'Gancho fixture 12 pulgadas', tipo: 'GANCHO', profundidad_cm: 30,
   }).returning('id');
-  return id;
+  await registrarSiHayCorrida(trx, TABLAS.ACCESORIO, id);
+  return { id, insertado: true };
 }
 
 async function crearTienda(trx, codigo, nombre) {
   const [{ id }] = await trx('Tienda').insert({
     codigo, nombre, tipo: 'GRANDE', estado: 'activo', region: 'Pruebas', Marca: 'Cemaco',
   }).returning('id');
+  await registrarSiHayCorrida(trx, TABLAS.TIENDA, id);
   return id;
 }
 
@@ -52,6 +65,7 @@ async function crearPlanograma(trx, nombre, estado, usuario) {
     nombre, departamento: DEPARTAMENTO_FIXTURE, estado, created_by: usuario,
   }).returning('id');
   await trx('PlanogramaSubcategoria').insert({ planograma_id: id, subcategoria: 'Aceites' });
+  await registrarSiHayCorrida(trx, TABLAS.PLANOGRAMA, id);
   return id;
 }
 
@@ -83,7 +97,7 @@ async function sembrarFixtures({ sufijo, usuario }) {
       sku: SKU_FIXTURE, nombre: 'Producto fixture', ancho_cm: 10, alto_cm: 20, profundidad_cm: 5,
     });
     await asegurarProducto(trx, { sku: SKU_FIXTURE_SIN_DIMENSIONES, nombre: 'Producto fixture sin dimensiones' });
-    const accesorioId = await asegurarAccesorio(trx);
+    const accesorioId = (await asegurarAccesorio(trx)).id;
 
     const tiendaIds = [
       await crearTienda(trx, `PMF1-${sufijo}`, `Tienda fixture 1 ${sufijo}`),
@@ -145,13 +159,45 @@ async function sembrarFixtures({ sufijo, usuario }) {
   });
 }
 
+// ─── Registro de la corrida (DatoPrueba) ─────────────────────────────────────
+
+/** Filas que la corrida registró para ese usuario. `conn` es `db` o un `trx`. */
+function consultaRegistrados(conn, { corridaId, usuario }) {
+  return conn('DatoPrueba').where({ corrida: corridaId, creado_por: usuario }).select('tabla', 'clave');
+}
+
+function agruparRegistrados(filas) {
+  const claves = (tabla) => filas.filter((f) => f.tabla === tabla).map((f) => f.clave);
+  return {
+    planogramaIds: claves(TABLAS.PLANOGRAMA).map(Number),
+    tiendaIds:     claves(TABLAS.TIENDA).map(Number),
+    skus:          claves(TABLAS.PRODUCTO),
+    accesorioIds:  claves(TABLAS.ACCESORIO).map(Number),
+  };
+}
+
+async function obtenerRegistrados({ corridaId, usuario }) {
+  return agruparRegistrados(await consultaRegistrados(db, { corridaId, usuario }));
+}
+
+/** C8: re-intersecta las listas del filtro con lo registrado por (corrida, usuario). */
+async function acotarARegistrados(conn, filtro) {
+  const { corridaId, usuario } = filtro;
+  const registrados = agruparRegistrados(await consultaRegistrados(conn, { corridaId, usuario }));
+  const { permitidos } = separarPorRegistro(filtro, registrados);
+  return { corridaId, usuario, ...permitidos };
+}
+
 // ─── listarBlobs ─────────────────────────────────────────────────────────────
 
 function versionesDe(qb, planogramaIds) {
   return qb('PlanogramaVersion').whereIn('planograma_id', planogramaIds).select('id');
 }
 
-async function listarBlobs({ planogramaIds, tiendaIds }) {
+async function listarBlobs(filtroPedido) {
+  const { planogramaIds, tiendaIds } = await acotarARegistrados(db, filtroPedido);
+  if (planogramaIds.length === 0 && tiendaIds.length === 0) return [];
+
   const adjuntos = await db('Adjunto')
     .whereIn('planograma_version_id', versionesDe(db, planogramaIds))
     .select('blob_container as container', 'blob_path as blobPath');
@@ -212,8 +258,36 @@ async function eliminarAccesoriosHuerfanos(trx, accesorioIds) {
     .del();
 }
 
-async function eliminarDatos({ planogramaIds, tiendaIds, skus, accesorioIds }) {
+/** Condición "la entidad existe" de cada tabla marcable, correlacionada con DatoPrueba.clave. */
+const CORRELACION_ENTIDAD = {
+  [TABLAS.PLANOGRAMA]: 'CAST([Planograma].[id] AS nvarchar(50)) = [DatoPrueba].[clave]',
+  [TABLAS.TIENDA]:     'CAST([Tienda].[id] AS nvarchar(50)) = [DatoPrueba].[clave]',
+  [TABLAS.ACCESORIO]:  'CAST([Accesorio].[id] AS nvarchar(50)) = [DatoPrueba].[clave]',
+  [TABLAS.PRODUCTO]:   '[Producto].[sku] = [DatoPrueba].[clave]',
+};
+
+/**
+ * C9: borra las filas de (corrida, usuario, tabla) cuya entidad ya no existe. Nunca un DELETE de
+ * DatoPrueba sin `creado_por`.
+ */
+function consultaBorrarMarcasSinEntidad(conn, { corridaId, usuario }, tabla) {
+  const entidad = conn.select(conn.raw('1')).from(tabla).whereRaw(CORRELACION_ENTIDAD[tabla]);
+  return conn('DatoPrueba')
+    .where({ corrida: corridaId, creado_por: usuario, tabla })
+    .whereNotExists(entidad)
+    .del();
+}
+
+async function borrarMarcasSinEntidad(trx, { corridaId, usuario }) {
+  for (const tabla of Object.values(TABLAS)) {
+    await consultaBorrarMarcasSinEntidad(trx, { corridaId, usuario }, tabla);
+  }
+}
+
+async function eliminarDatos(filtroPedido) {
   return db.transaction(async (trx) => {
+    const { corridaId, usuario, planogramaIds, tiendaIds, skus, accesorioIds } = await acotarARegistrados(trx, filtroPedido);
+
     await trx('EvidenciaImplementacion')
       .whereIn('planograma_version_id', versionesDe(trx, planogramaIds))
       .orWhereIn('tienda_id', tiendaIds)
@@ -225,6 +299,7 @@ async function eliminarDatos({ planogramaIds, tiendaIds, skus, accesorioIds }) {
     const tiendas     = await trx('Tienda').whereIn('id', tiendaIds).del();
     const productos   = await eliminarProductosHuerfanos(trx, skus);
     const accesorios  = await eliminarAccesoriosHuerfanos(trx, accesorioIds);
+    await borrarMarcasSinEntidad(trx, { corridaId, usuario });
 
     return { planogramas, tiendas, productos, accesorios };
   });
@@ -232,6 +307,15 @@ async function eliminarDatos({ planogramaIds, tiendaIds, skus, accesorioIds }) {
 
 module.exports = {
   sembrarFixtures,
+  obtenerRegistrados,
   listarBlobs,
   eliminarDatos,
+  // Exportados para probarlos
+  asegurarProducto,
+  asegurarAccesorio,
+  crearTienda,
+  crearPlanograma,
+  consultaRegistrados,
+  acotarARegistrados,
+  consultaBorrarMarcasSinEntidad,
 };

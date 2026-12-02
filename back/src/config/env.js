@@ -5,7 +5,7 @@
 
 require('dotenv').config();
 
-const { leerObligatoriaEnumerada } = require('./variablesObligatorias');
+const { leerObligatoriaEnumerada, leerObligatoriaExacta } = require('./variablesObligatorias');
 
 // Entero > 0 acotado a un máximo duro; cualquier otro valor cae al defecto.
 function leerEnteroAcotado(valor, defecto, maximo) {
@@ -21,6 +21,11 @@ const variablesInvalidas = [];
 const modoFiltroTienda = leerObligatoriaEnumerada('FILTRO_TIENDA', MODOS_FILTRO_TIENDA, process.env);
 if (!modoFiltroTienda) variablesInvalidas.push('FILTRO_TIENDA');
 
+// NODE_ENV: obligatoria y exacta (sin default, sin normalizar; SIP-13).
+const ENTORNOS = ['development', 'test', 'production'];
+const nodeEnv = leerObligatoriaExacta('NODE_ENV', ENTORNOS, process.env);
+if (!nodeEnv) variablesInvalidas.push('NODE_ENV');
+
 module.exports = {
   // Filtro por tienda del usuario (SIP-05/06/07): observar = registra sin bloquear; bloquear = aplica.
   filtroTienda: { modo: modoFiltroTienda },
@@ -28,7 +33,7 @@ module.exports = {
 
   // Servidor
   PORT:     process.env.PORT     || 3000,
-  NODE_ENV: process.env.NODE_ENV || 'development',
+  NODE_ENV: nodeEnv,
 
   // Base de datos — SQL Server
   db: {
@@ -85,7 +90,7 @@ module.exports = {
   },
 
   // Soporte de pruebas Postman (POST /pruebas/fixtures y /pruebas/limpieza). Solo se monta con
-  // PRUEBAS_HABILITADAS=true y nunca con NODE_ENV=production (ver routes/index.js).
+  // PRUEBAS_HABILITADAS=true y solo con `pruebasMontables` (ver config/pruebasHabilitadas.js).
   pruebas: {
     habilitadas: process.env.PRUEBAS_HABILITADAS === 'true',
   },

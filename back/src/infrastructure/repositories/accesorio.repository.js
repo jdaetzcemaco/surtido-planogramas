@@ -4,6 +4,8 @@
  */
 
 const db = require('../db/connection');
+const { TABLAS } = require('../../domain/pruebas/datoPrueba.entity');
+const { registrarSiHayCorrida } = require('./datoPrueba');
 
 const TABLA_ACCESORIO = 'Accesorio';
 
@@ -45,8 +47,9 @@ async function buscarPorCodigo(codigoNormalizado) {
 
 // ─── crear ───────────────────────────────────────────────────────────────────
 
-async function crear(datos) {
-  const [{ id }] = await db(TABLA_ACCESORIO).insert({
+/** Parte transaccional de `crear`: INSERT + marca de la corrida de pruebas (SIP-13). */
+async function insertarAccesorio(trx, datos) {
+  const [{ id }] = await trx(TABLA_ACCESORIO).insert({
     codigo:          datos.codigo,
     nombre:          datos.nombre,
     tipo:            datos.tipo,
@@ -55,7 +58,12 @@ async function crear(datos) {
     profundidad_cm:  datos.profundidad_cm ?? null,
     notas_capacidad: datos.notas_capacidad ?? null,
   }).returning('id');
+  await registrarSiHayCorrida(trx, TABLAS.ACCESORIO, id);
   return id;
+}
+
+async function crear(datos) {
+  return db.transaction((trx) => insertarAccesorio(trx, datos));
 }
 
 // ─── actualizar ──────────────────────────────────────────────────────────────
@@ -91,6 +99,7 @@ module.exports = {
   buscarPorId,
   buscarPorCodigo,
   crear,
+  insertarAccesorio,
   actualizar,
   contarUsos,
   eliminar,

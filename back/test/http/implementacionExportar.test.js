@@ -7,6 +7,8 @@ const { describe, it, after } = require('node:test');
 const assert                  = require('node:assert/strict');
 const express                 = require('express');
 
+process.env.NODE_ENV = 'test'; // obligatoria y exacta: sin ella env.js queda en modo degradado (SIP-13)
+
 const router = require('../../src/infrastructure/http/routes/implementacion.routes');
 const errorHandler = require('../../src/infrastructure/http/middlewares/errorHandler');
 const { requiereAnalista } = require('../../src/infrastructure/http/middlewares/autorizacion');

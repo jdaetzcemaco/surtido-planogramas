@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b6f2e6a0-1e3d-4c9a-9f2b-0a8f6d3c7e11",
     "name": "planogramas",
-    "description": "Casos de éxito y de error para los 5 endpoints del módulo Planogramas (back/src/infrastructure/http/routes/planogramas.routes.js).\n\nUsa la variable de entorno {{HOST}} como base (ej. http://localhost:3000 o el host de staging) — configúrala en el entorno de Postman antes de ejecutar, no está definida en esta colección.\n\nCórrela completa con el Runner: '00 - Setup global (datos de prueba)' siembra los fixtures (POST /pruebas/fixtures, requiere PRUEBAS_HABILITADAS=true en el backend; solo local y DEV) y '99 - Limpieza (datos de prueba)' borra todo lo que la corrida creó. Ningún escenario usa tiendas, planogramas ni productos reales.\n\nTOKEN_CAO debe ser de un usuario con PCOMER-EST o CATEGORIA-EST en el módulo PLANOGRAMA (permisos PLA001-PLA010); con un perfil con menos permisos los requests de escritura responden 403.",
+    "description": "Casos de éxito y de error para los 5 endpoints del módulo Planogramas (back/src/infrastructure/http/routes/planogramas.routes.js).\n\nUsa la variable de entorno {{HOST}} como base (ej. http://localhost:3000 o el host de staging) — configúrala en el entorno de Postman antes de ejecutar, no está definida en esta colección.\n\nCórrela completa con el Runner: '00 - Setup global (datos de prueba)' siembra los fixtures (POST /pruebas/fixtures, requiere PRUEBAS_HABILITADAS=true en el backend; solo local y DEV) y '99 - Limpieza (datos de prueba)' borra solo lo que la corrida creó. Cada corrida usa un UUID (variable corridaId) que el pre-request de la colección envía en el encabezado X-Corrida-Prueba; el back marca en DatoPrueba lo que la corrida crea y la limpieza no toca nada que no esté marcado (lo pedido y no marcado vuelve en 'ignorados'). Ningún escenario usa tiendas, planogramas ni productos reales.\n\nTOKEN_CAO debe ser de un usuario con PCOMER-EST o CATEGORIA-EST en el módulo PLANOGRAMA (permisos PLA001-PLA010); con un perfil con menos permisos los requests de escritura responden 403.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -438,6 +438,12 @@
       "description": "Body de POST /pruebas/limpieza, armado por su pre-request; no editar a mano."
     },
     {
+      "key": "corridaId",
+      "value": "",
+      "type": "string",
+      "description": "UUID de la corrida. Lo genera el pre-request de colección si está vacío y se envía en X-Corrida-Prueba; '99 - Limpieza' lo vacía solo si responde 200. No editar a mano."
+    },
+    {
       "key": "planogramaIdCantidadGondolas",
       "value": "",
       "type": "string",
@@ -603,6 +609,48 @@
       "name": "00 - Setup global (datos de prueba)",
       "description": "Primer ítem de la colección. Siembra con POST /pruebas/fixtures los datos que la API no puede crear (productos y accesorio fixture, tres tiendas de prueba, planograma archivado, con versión publicada, con posiciones, versión con errores bloqueantes y evidencia de otro usuario) y guarda sus ids en variables de colección. Requiere PRUEBAS_HABILITADAS=true en el backend (solo local y DEV). Todo lo sembrado lo borra '99 - Limpieza (datos de prueba)'.",
       "item": [
+        {
+          "name": "400 - Header de corrida inválido",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{HOST}}/api/v1/pruebas/fixtures",
+              "host": [
+                "{{HOST}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pruebas",
+                "fixtures"
+              ]
+            },
+            "description": "El encabezado X-Corrida-Prueba debe ser un UUID: con un valor que no lo es responde 400 CORRIDA_PRUEBA_INVALIDA antes de sembrar nada. No guarda variables."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: 'X-Corrida-Prueba', value: 'no-es-uuid' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Código CORRIDA_PRUEBA_INVALIDA', () => pm.expect(pm.response.json().error.code).to.eql('CORRIDA_PRUEBA_INVALIDA'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
         {
           "name": "201 - Sembrar fixtures (setup)",
           "request": {
@@ -31034,10 +31082,104 @@
     },
     {
       "name": "99 - Limpieza (datos de prueba)",
-      "description": "Último ítem de la colección. Borra con POST /pruebas/limpieza todo lo que creó la corrida: los planogramas y tiendas anotados por el script de colección (y los del Setup global) con sus versiones, góndolas, adjuntos, evidencias (incluidos los blobs), asignaciones y auditoría, más los productos y el accesorio fixture que ya no estén referenciados. Si una corrida se corta antes de llegar aquí, las listas se conservan y la siguiente corrida completa las limpia.",
+      "description": "Último ítem de la colección. Borra con POST /pruebas/limpieza solo lo que la corrida (corridaId) creó y quedó marcado en DatoPrueba: los planogramas y tiendas anotados por el script de colección (y los del Setup global) con sus versiones, góndolas, adjuntos, evidencias (incluidos los blobs), asignaciones y auditoría, más los productos y el accesorio fixture que la corrida insertó y que ya no estén referenciados. Lo pedido y no marcado (p. ej. un fixture que ya existía de una corrida anterior) vuelve en 'ignorados' y no se toca. Si una corrida se corta antes de llegar aquí, corridaId y las listas se conservan y la siguiente corrida reutiliza el mismo UUID y la limpia.",
       "item": [
         {
-          "name": "200 - Borrar los datos creados por la corrida",
+          "name": "404 - Corrida inexistente o de otro usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"corridaId\":\"{{$guid}}\",\"planogramaIds\":[1]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{HOST}}/api/v1/pruebas/limpieza",
+              "host": [
+                "{{HOST}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pruebas",
+                "limpieza"
+              ]
+            },
+            "description": "Una corrida sin datos registrados para el usuario (inexistente o de otro usuario) responde 404 CORRIDA_NO_ENCONTRADA y no borra nada."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Código CORRIDA_NO_ENCONTRADA', () => pm.expect(pm.response.json().error.code).to.eql('CORRIDA_NO_ENCONTRADA'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "400 - Sin corridaId",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"planogramaIds\":[]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{HOST}}/api/v1/pruebas/limpieza",
+              "host": [
+                "{{HOST}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pruebas",
+                "limpieza"
+              ]
+            },
+            "description": "corridaId es obligatorio: sin él responde 400 VALIDATION_ERROR."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Código VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "200 - Borrar los datos marcados por la corrida",
           "request": {
             "method": "POST",
             "header": [
@@ -31067,7 +31209,7 @@
                 "limpieza"
               ]
             },
-            "description": "El body lo arma el pre-request a partir de las variables limpieza*. Incluye skuRealEnCatiNoLocal para que el producto que la prueba de posiciones da de alta desde CATI no quede en la tabla local (si no, esa prueba falla en la siguiente corrida)."
+            "description": "El body lo arma el pre-request a partir de la variable corridaId y las variables limpieza*. Incluye skuRealEnCatiNoLocal: si la prueba de posiciones lo dio de alta desde CATI en esta corrida queda marcado y se borra; si ya existía sin marca vuelve en 'ignorados' (esperado, no es un error)."
           },
           "event": [
             {
@@ -31078,6 +31220,7 @@
                   "const lista = (v) => JSON.parse(pm.collectionVariables.get(v) || '[]');",
                   "const skus = ['skuExistente', 'skuSinDimensiones', 'skuRealEnCatiNoLocal'].map((v) => pm.collectionVariables.get(v)).filter(Boolean);",
                   "pm.collectionVariables.set('limpiezaBody', JSON.stringify({",
+                  "  corridaId:     pm.collectionVariables.get('corridaId'),",
                   "  planogramaIds: lista('limpiezaPlanogramaIds'),",
                   "  tiendaIds:     lista('limpiezaTiendaIds'),",
                   "  skus,",
@@ -31092,14 +31235,23 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Borra todos los planogramas y tiendas de la corrida', () => {",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
                   "  const enviado = JSON.parse(pm.collectionVariables.get('limpiezaBody'));",
-                  "  pm.expect(body.planogramas).to.eql(enviado.planogramaIds.length);",
-                  "  pm.expect(body.tiendas).to.eql(enviado.tiendaIds.length);",
-                  "});",
-                  "pm.test('Sin blobs con error', () => pm.expect(body.blobsConError).to.eql([]));",
-                  "['limpiezaPlanogramaIds', 'limpiezaTiendaIds', 'limpiezaAccesorioIds'].forEach((v) => pm.collectionVariables.set(v, '[]'));",
+                  "  pm.test('Borra todos los planogramas y tiendas de la corrida', () => {",
+                  "    pm.expect(body.planogramas).to.eql(enviado.planogramaIds.length);",
+                  "    pm.expect(body.tiendas).to.eql(enviado.tiendaIds.length);",
+                  "  });",
+                  "  // skus y accesorioIds pueden volver en ignorados si ya existían sin marca (datos de corridas anteriores).",
+                  "  pm.test('Ningún planograma ni tienda de la corrida queda en ignorados', () => {",
+                  "    pm.expect(body.ignorados.planogramaIds).to.eql([]);",
+                  "    pm.expect(body.ignorados.tiendaIds).to.eql([]);",
+                  "  });",
+                  "  pm.test('Sin blobs con error', () => pm.expect(body.blobsConError).to.eql([]));",
+                  "  // Solo con 200 se vacían las listas y el corridaId; si la corrida se corta, la siguiente reutiliza el UUID.",
+                  "  ['limpiezaPlanogramaIds', 'limpiezaTiendaIds', 'limpiezaAccesorioIds'].forEach((v) => pm.collectionVariables.set(v, '[]'));",
+                  "  pm.collectionVariables.set('corridaId', '');",
+                  "}",
                   "pm.collectionVariables.set('limpiezaBody', '');"
                 ]
               }
@@ -31121,6 +31273,18 @@
     ]
   },
   "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// SIP-13: toda la corrida viaja con el mismo X-Corrida-Prueba; el back marca lo que la corrida crea",
+          "// y '99 - Limpieza' solo borra lo marcado. Si la corrida se corta, la siguiente reutiliza el UUID.",
+          "if (!pm.collectionVariables.get('corridaId')) pm.collectionVariables.set('corridaId', pm.variables.replaceIn('{{$guid}}'));",
+          "pm.request.headers.upsert({ key: 'X-Corrida-Prueba', value: pm.collectionVariables.get('corridaId') });"
+        ]
+      }
+    },
     {
       "listen": "test",
       "script": {

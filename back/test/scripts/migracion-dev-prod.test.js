@@ -101,6 +101,14 @@ test('compararEsquema ignora AccesoFueraDeTienda y ORDEN_TABLAS no la contiene (
   assert.ok(plan.TABLAS_EXCLUIDAS.includes('AccesoFueraDeTienda'));
 });
 
+test('compararEsquema ignora DatoPrueba y ORDEN_TABLAS no la contiene (SIP-13, A16)', () => {
+  const prod = esquemaBase();
+  prod.DatoPrueba = prod.Tienda;
+  assert.deepEqual(compararEsquema(esquemaBase(), prod), []);
+  assert.ok(!plan.ORDEN_TABLAS.includes('DatoPrueba'));
+  assert.ok(plan.TABLAS_EXCLUIDAS.includes('DatoPrueba'));
+});
+
 test('expresionSelect y tamanoLote', () => {
   assert.equal(expresionSelect({ nombre: 'f', tipo: 'datetime2' }), 'CONVERT(varchar(27), [f], 121) AS [f]');
   assert.equal(expresionSelect({ nombre: 'm', tipo: 'decimal' }), 'CAST([m] AS varchar(40)) AS [m]');

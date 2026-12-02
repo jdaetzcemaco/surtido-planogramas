@@ -7,6 +7,8 @@
 const { Router }    = require('express');
 const env           = require('../../../config/env');
 const autenticacion = require('../middlewares/autenticacion');
+const corridaPrueba = require('../middlewares/corridaPrueba');
+const { pruebasMontables } = require('../../../config/pruebasHabilitadas');
 
 const router = Router();
 
@@ -17,6 +19,15 @@ router.get('/health', (req, res) => {
 
 // ─── Autenticación (todo lo que sigue exige un JWT CAO válido) ────────────────
 router.use(autenticacion);
+
+// ─── Soporte de pruebas Postman (solo local/DEV; SIP-13) ─────────────────────
+// El encabezado X-Corrida-Prueba y /pruebas existen solo aquí: un único `if` con lista permitida.
+if (pruebasMontables(env)) {
+  router.use(corridaPrueba);
+  router.use('/pruebas', require('./pruebas.routes'));
+  console.info(`[pruebas] rutas de soporte montadas (NODE_ENV=${env.NODE_ENV})`);
+}
+
 router.use('/auth',           require('./auth.routes'));
 
 // ─── Módulos de negocio (se irán montando aquí) ───────────────────────────────
@@ -42,10 +53,5 @@ router.use('/catalog',        require('./catalogo.routes'));
 router.use('/catalog',        require('./producto.routes'));
 router.use('/agente-extractor', require('./agenteExtractor.routes'));
 router.use('/voz',            require('./voz.routes'));
-
-// ─── Soporte de pruebas Postman (solo local/DEV) ──────────────────────────────
-if (env.pruebas.habilitadas && env.NODE_ENV !== 'production') {
-  router.use('/pruebas',      require('./pruebas.routes'));
-}
 
 module.exports = router;
