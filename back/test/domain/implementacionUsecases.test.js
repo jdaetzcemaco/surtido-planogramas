@@ -331,3 +331,91 @@ describe('exportarProductosPorVersion', () => {
     semaforoExportacion.liberar();
   });
 });
+
+// ─── Filtro por tienda del usuario (SIP-06) ──────────────────────────────────
+
+describe('implementación: filtro por tienda del usuario', () => {
+  const { obtenerResumenImplementacion, obtenerProductosImplementacion } = require('../../src/domain/implementacion/implementacion.usecases');
+  const { errorTiendaNoEncontrada } = require('../../src/domain/implementacion/implementacion.entity');
+
+  const rangoPla = (n) => Array.from({ length: n }, (_, i) => `PLA${String(i + 1).padStart(3, '0')}`);
+  const usuarioTienda = { numeroEmpleado: '900001', permisos: ['PLA009', 'PLA010'], tiendas: [{ cod_tienda: 'T001' }] };
+  const analista = { numeroEmpleado: '1', permisos: rangoPla(10), tiendas: [] };
+  const TIENDAS = {
+    11: { id: 11, codigo: 'T001', nombre: 'Propia', tipo: 'GRANDE', estado: 'activo' },
+    12: { id: 12, codigo: 'T002', nombre: 'Ajena', tipo: 'GRANDE', estado: 'activo' },
+  };
+
+  function armar(t, usuario, modo) {
+    const eventos = [];
+    const repo = {
+      buscarTienda: t.mock.fn(async (id) => TIENDAS[id] ?? null),
+      // la versión 34 está asignada a ambas tiendas
+      listarVersionesAsignadas: t.mock.fn(async () => [{ versionId: 34, planogramaId: 1 }]),
+      listarSkusActivosPorVersion: t.mock.fn(async () => []),
+      contarAdjuntosPorVersion: t.mock.fn(async () => new Map()),
+      listarGondolasConEvidencias: t.mock.fn(async () => []),
+      listarPosicionesConProducto: t.mock.fn(async () => []),
+    };
+    const inventario = { obtenerInventarioTienda: t.mock.fn(async () => ({ inventario: new Map(), actualizadoEn: null, desactualizado: false })) };
+    const acceso = { usuario, filtro: { modo, registrar: (e) => eventos.push(e) }, contexto: { metodo: 'GET', ruta: '/api/v1/tiendas/:tiendaId/implementacion' } };
+    return { repo, inventario, acceso, eventos };
+  }
+
+  const errorInexistente = async (repo, inventario, acceso) => {
+    try { await obtenerResumenImplementacion(repo, inventario, 999, acceso); } catch (e) { return e; }
+    return null;
+  };
+
+  it('resumen: tienda ajena en bloquear → mismo 404 que inexistente, sin versiones ni CATI y 1 registro', async (t) => {
+    const { repo, inventario, acceso, eventos } = armar(t, usuarioTienda, 'bloquear');
+    const esperado = await errorInexistente(repo, inventario, acceso);
+    await assert.rejects(obtenerResumenImplementacion(repo, inventario, 12, acceso), (e) => {
+      assert.deepEqual({ ...e, message: e.message }, { ...esperado, message: esperado.message });
+      return e.status === 404;
+    });
+    assert.equal(repo.listarVersionesAsignadas.mock.callCount(), 0);
+    assert.equal(inventario.obtenerInventarioTienda.mock.callCount(), 0);
+    assert.equal(eventos.length, 1);
+    assert.equal(eventos[0].codTiendaPedida, 'T002');
+  });
+
+  it('productos: tienda ajena → 404 de tienda sin details.versionIds y sin CATI', async (t) => {
+    const { repo, inventario, acceso } = armar(t, usuarioTienda, 'bloquear');
+    await assert.rejects(obtenerProductosImplementacion(repo, inventario, 12, [34], null, acceso), (e) => {
+      assert.equal(e.message, errorTiendaNoEncontrada().message);
+      assert.equal(e.details, undefined);
+      return e.status === 404;
+    });
+    assert.equal(repo.listarVersionesAsignadas.mock.callCount(), 0);
+    assert.equal(inventario.obtenerInventarioTienda.mock.callCount(), 0);
+  });
+
+  it('tienda propia → resultado normal sin registro', async (t) => {
+    const { repo, inventario, acceso, eventos } = armar(t, usuarioTienda, 'bloquear');
+    const r = await obtenerResumenImplementacion(repo, inventario, 11, acceso);
+    assert.equal(r.tienda.codigo, 'T001');
+    const p = await obtenerProductosImplementacion(repo, inventario, 11, [34], null, acceso);
+    assert.equal(p.tienda.codigo, 'T001');
+    assert.equal(eventos.length, 0);
+  });
+
+  it('observar: tienda ajena responde como hoy y registra una vez', async (t) => {
+    const { repo, inventario, acceso, eventos } = armar(t, usuarioTienda, 'observar');
+    const r = await obtenerResumenImplementacion(repo, inventario, 12, acceso);
+    assert.equal(r.tienda.codigo, 'T002');
+    assert.equal(eventos.length, 1);
+  });
+
+  it('analista con tiendas [] ve cualquier tienda sin registro', async (t) => {
+    const { repo, inventario, acceso, eventos } = armar(t, analista, 'bloquear');
+    const r = await obtenerResumenImplementacion(repo, inventario, 12, acceso);
+    assert.equal(r.tienda.codigo, 'T002');
+    assert.equal(eventos.length, 0);
+  });
+
+  it('sin acceso falla cerrado (404)', async (t) => {
+    const { repo, inventario } = armar(t, usuarioTienda, 'bloquear');
+    await assert.rejects(obtenerResumenImplementacion(repo, inventario, 11, undefined), { status: 404 });
+  });
+});

@@ -8,6 +8,10 @@ const assert           = require('node:assert/strict');
 
 const usecases = require('../../src/domain/evidencia/evidencia.usecases');
 
+// Acceso de analista: las pruebas previas al filtro por tienda no dependen de las tiendas del usuario.
+const RANGO = Array.from({ length: 10 }, (_, i) => `PLA${String(i + 1).padStart(3, '0')}`);
+const ACCESO = { usuario: { numeroEmpleado: '1', permisos: RANGO, tiendas: [] }, filtro: { modo: 'bloquear', registrar() {} } };
+
 const PNG = Buffer.from('imagen-falsa').toString('base64');
 
 function crearRepos({ filas = [] } = {}) {
@@ -55,7 +59,7 @@ describe('evidencia.usecases', () => {
       ...datosBase, subido_por: '999', subido_por_nombre: 'FALSO', subidoPor: '999', subidoPorNombre: 'FALSO',
     };
     await usecases.agregarEvidencia(
-      evidenciaRepo, implementacionRepo, blobStorage, 1, 5, datos, { numero: '100702', nombre: 'JUAN LÓPEZ' },
+      evidenciaRepo, implementacionRepo, blobStorage, 1, 5, datos, { numero: '100702', nombre: 'JUAN LÓPEZ' }, ACCESO,
     );
     assert.equal(evidenciaRepo.creadas[0].subido_por, '100702');
     assert.equal(evidenciaRepo.creadas[0].subido_por_nombre, 'JUAN LÓPEZ');
@@ -64,14 +68,14 @@ describe('evidencia.usecases', () => {
   it('agregar y listar con el mismo número da puedeEliminar true; con otro, false (C-02)', async () => {
     const { evidenciaRepo, implementacionRepo, blobStorage } = crearRepos();
     const creada = await usecases.agregarEvidencia(
-      evidenciaRepo, implementacionRepo, blobStorage, 1, 5, datosBase, { numero: 'X', nombre: 'Ana' },
+      evidenciaRepo, implementacionRepo, blobStorage, 1, 5, datosBase, { numero: 'X', nombre: 'Ana' }, ACCESO,
     );
     assert.equal(creada.puedeEliminar, true);
     assert.equal(creada.subido_por_nombre, 'Ana');
 
-    const propia = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, 'X');
+    const propia = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, 'X', ACCESO);
     assert.equal(propia.gondolas[0].evidencias[0].puedeEliminar, true);
-    const ajena = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, 'Y');
+    const ajena = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, 'Y', ACCESO);
     assert.equal(ajena.gondolas[0].evidencias[0].puedeEliminar, false);
   });
 
@@ -79,10 +83,10 @@ describe('evidencia.usecases', () => {
     const { evidenciaRepo, implementacionRepo, blobStorage } = crearRepos({
       filas: [{ id: 1, gondolaId: 7, subidoPor: '100702', subidoPorNombre: 'JUAN LÓPEZ', blobContainer: 'c', blobPath: 'p' }],
     });
-    const lista = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, 'JUAN LÓPEZ');
+    const lista = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, 'JUAN LÓPEZ', ACCESO);
     assert.equal(lista.gondolas[0].evidencias[0].puedeEliminar, false);
     await assert.rejects(
-      usecases.eliminarEvidencia(evidenciaRepo, blobStorage, 1, 'JUAN LÓPEZ'),
+      usecases.eliminarEvidencia(evidenciaRepo, blobStorage, 1, 'JUAN LÓPEZ', ACCESO),
       { status: 403, code: 'FORBIDDEN' },
     );
   });
@@ -91,7 +95,7 @@ describe('evidencia.usecases', () => {
     const { evidenciaRepo, implementacionRepo } = crearRepos({
       filas: [{ id: 1, gondolaId: 7, subidoPor: 'sistema' }],
     });
-    const lista = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, '100702');
+    const lista = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, '100702', ACCESO);
     assert.equal(lista.gondolas[0].evidencias[0].subido_por, 'sistema');
     assert.equal(lista.gondolas[0].evidencias[0].subido_por_nombre, null);
   });
@@ -100,7 +104,7 @@ describe('evidencia.usecases', () => {
     const { evidenciaRepo, implementacionRepo } = crearRepos({
       filas: [{ id: 1, gondolaId: 7, subidoPor: '1', subidoPorNombre: 'Ana', correo: 'a@b.c', permisos: ['x'] }],
     });
-    const lista = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, '1');
+    const lista = await usecases.listarEvidencias(evidenciaRepo, implementacionRepo, 1, 5, '1', ACCESO);
     assert.deepEqual(Object.keys(lista.gondolas[0].evidencias[0]), [
       'id', 'nombre_original', 'tipo_mime', 'tamano_bytes', 'subido_por', 'subido_por_nombre',
       'created_at', 'puedeEliminar',
@@ -111,7 +115,7 @@ describe('evidencia.usecases', () => {
     const { evidenciaRepo, implementacionRepo, blobStorage, llamadas } = crearRepos();
     await assert.rejects(
       usecases.agregarEvidencia(
-        evidenciaRepo, implementacionRepo, blobStorage, 1, 5, datosBase, { numero: 'sistema', nombre: 'Sistema' },
+        evidenciaRepo, implementacionRepo, blobStorage, 1, 5, datosBase, { numero: 'sistema', nombre: 'Sistema' }, ACCESO,
       ),
       (err) => err.status === undefined,
     );

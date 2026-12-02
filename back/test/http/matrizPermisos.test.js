@@ -6,6 +6,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 process.env.CAO_BASE_URL = process.env.CAO_BASE_URL || 'http://cao.test';
+process.env.FILTRO_TIENDA = 'bloquear'; // obligatoria: sin ella toda la API respondería 503 (C-22)
 
 const SRC = path.join(__dirname, '../../src');
 const accesos = { bd: 0, cati: 0, blob: 0, n8n: 0 };
@@ -56,6 +57,7 @@ reemplazarModulo('infrastructure/db/connection.js', crearStub('bd'));
 reemplazarModulo('infrastructure/cati/catiClient.js', crearStub('cati'));
 reemplazarModulo('infrastructure/storage/blobClient.js', crearStub('blob'));
 reemplazarModulo('infrastructure/n8n/n8nVisionClient.js', crearStub('n8n'));
+reemplazarModulo('infrastructure/accesoTienda/filtroTienda.js', { modo: 'bloquear', registrar: () => {} });
 
 const app = require('../../src/infrastructure/http/app');
 

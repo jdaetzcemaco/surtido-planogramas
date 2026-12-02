@@ -7,6 +7,7 @@
 const Joi                = require('joi');
 const usecases           = require('../../domain/tienda/tienda.usecases');
 const repo                = require('../../infrastructure/repositories/tienda.repository');
+const { accesoTiendaDe }  = require('../compartido/accesoTienda');
 const { TIPOS, ESTADOS, FILTRO_ESTADO_TODOS, MARCAS } = require('../../domain/tienda/tienda.entity');
 
 // ─── Esquemas de validación ───────────────────────────────────────────────────
@@ -73,7 +74,7 @@ function validar(schema, datos) {
 async function listar(req, res, next) {
   try {
     const filtros = validar(schemaListar, req.query);
-    const tiendas = await usecases.listarTiendas(repo, filtros);
+    const tiendas = await usecases.listarTiendas(repo, filtros, accesoTiendaDe(req));
     res.json(tiendas);
   } catch (err) {
     next(err);
@@ -105,7 +106,7 @@ async function obtenerPlanogramas(req, res, next) {
   try {
     const tiendaId  = parsearId(req.params.tiendaId);
     const filtros   = validar(schemaPlanogramas, req.query);
-    const resultado = await usecases.obtenerPlanogramasDeTienda(repo, tiendaId, filtros);
+    const resultado = await usecases.obtenerPlanogramasDeTienda(repo, tiendaId, filtros, accesoTiendaDe(req));
     res.json(resultado);
   } catch (err) {
     next(err);

@@ -19,14 +19,16 @@ const {
 const { decodificarBase64 } = require('../compartido/archivo');
 const { normalizarAutor } = require('../compartido/autor');
 const {
-  obtenerTiendaActivaOFallar,
+  obtenerTiendaDelUsuarioOFallar,
   obtenerVersionesAsignadasOFallar,
 } = require('../implementacion/implementacion.usecases');
+const { exigirTiendaDelUsuario } = require('../compartido/accesoTienda');
 
 // ─── Helpers privados ────────────────────────────────────────────────────────
 
-async function validarTiendaYVersion(implementacionRepo, tiendaId, versionId) {
-  const tienda = await obtenerTiendaActivaOFallar(implementacionRepo, tiendaId);
+// La tienda del usuario se exige primero: tienda ajena = 404 de tienda, sin tocar versiones ni nada más.
+async function validarTiendaYVersion(implementacionRepo, tiendaId, versionId, acceso) {
+  const tienda = await obtenerTiendaDelUsuarioOFallar(implementacionRepo, tiendaId, acceso);
   await obtenerVersionesAsignadasOFallar(implementacionRepo, tiendaId, [versionId]);
   return tienda;
 }
@@ -60,10 +62,11 @@ function formatearEvidencia(evidencia, usuario) {
  * @param {number} tiendaId
  * @param {number} versionId
  * @param {string} usuario  usuario del JWT
+ * @param {object} acceso  filtro por tienda del usuario
  * @returns {Promise<object>}
  */
-async function listarEvidencias(evidenciaRepo, implementacionRepo, tiendaId, versionId, usuario) {
-  await validarTiendaYVersion(implementacionRepo, tiendaId, versionId);
+async function listarEvidencias(evidenciaRepo, implementacionRepo, tiendaId, versionId, usuario, acceso) {
+  await validarTiendaYVersion(implementacionRepo, tiendaId, versionId, acceso);
 
   const [gondolas, evidencias] = await Promise.all([
     evidenciaRepo.listarGondolasDeVersion(versionId),
@@ -94,12 +97,13 @@ async function listarEvidencias(evidenciaRepo, implementacionRepo, tiendaId, ver
  * @param {number} versionId
  * @param {{ gondola_id, nombre_original, tipo_mime, archivo_base64 }} datos
  * @param {{ numero: string, nombre: string }} autor  usuario del token (nunca del body)
+ * @param {object} acceso  filtro por tienda del usuario
  * @returns {Promise<object>}
  */
-async function agregarEvidencia(evidenciaRepo, implementacionRepo, blobStorage, tiendaId, versionId, datos, autor) {
+async function agregarEvidencia(evidenciaRepo, implementacionRepo, blobStorage, tiendaId, versionId, datos, autor, acceso) {
   // Antes de validar y de subir el blob: sin autor válido no se escribe nada.
   const { subido_por, subido_por_nombre } = normalizarAutor(autor);
-  const tienda = await validarTiendaYVersion(implementacionRepo, tiendaId, versionId);
+  const tienda = await validarTiendaYVersion(implementacionRepo, tiendaId, versionId, acceso);
 
   if (!await evidenciaRepo.gondolaPerteneceAVersion(datos.gondola_id, versionId)) {
     throw errorGondolaNoPertenece();
@@ -143,10 +147,13 @@ async function agregarEvidencia(evidenciaRepo, implementacionRepo, blobStorage, 
  * @param {object} evidenciaRepo
  * @param {object} blobStorage
  * @param {number} id
+ * @param {object} acceso  filtro por tienda del usuario
  * @returns {Promise<{ evidencia: object, stream: NodeJS.ReadableStream }>}
  */
-async function descargarEvidencia(evidenciaRepo, blobStorage, id) {
+async function descargarEvidencia(evidenciaRepo, blobStorage, id, acceso) {
   const evidencia = await buscarEvidenciaOFallar(evidenciaRepo, id);
+  // Evidencia de una tienda ajena: el mismo 404 que una evidencia inexistente, antes de leer el blob.
+  exigirTiendaDelUsuario(acceso, evidencia.tiendaCodigo, () => errorEvidenciaNoEncontrada(id));
   const stream    = await blobStorage.descargar({
     container: evidencia.blobContainer, blobPath: evidencia.blobPath,
   });
@@ -162,10 +169,13 @@ async function descargarEvidencia(evidenciaRepo, blobStorage, id) {
  * @param {object} blobStorage
  * @param {number} id
  * @param {string} usuario
+ * @param {object} acceso  filtro por tienda del usuario
  * @returns {Promise<{ errorBlob: Error|null, blobPath: string }>}
  */
-async function eliminarEvidencia(evidenciaRepo, blobStorage, id, usuario) {
+async function eliminarEvidencia(evidenciaRepo, blobStorage, id, usuario, acceso) {
   const evidencia = await buscarEvidenciaOFallar(evidenciaRepo, id);
+  // El filtro por tienda va ANTES del 403 de autor: una evidencia ajena es un 404 aunque sea del propio usuario.
+  exigirTiendaDelUsuario(acceso, evidencia.tiendaCodigo, () => errorEvidenciaNoEncontrada(id));
   if (!puedeEliminar(evidencia, usuario)) throw errorSinPermiso();
 
   await evidenciaRepo.eliminar(id);

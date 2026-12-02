@@ -30,6 +30,7 @@ const {
   unidadesEnTienda,
 } = require('./implementacion.entity');
 const { ESTADOS: ESTADOS_TIENDA } = require('../tienda/tienda.entity');
+const { exigirTiendaDelUsuario } = require('../compartido/accesoTienda');
 
 // ─── Helpers compartidos (también los usa domain/evidencia) ──────────────────
 
@@ -42,6 +43,21 @@ const { ESTADOS: ESTADOS_TIENDA } = require('../tienda/tienda.entity');
 async function obtenerTiendaActivaOFallar(repo, tiendaId) {
   const tienda = await repo.buscarTienda(tiendaId);
   if (!tienda || tienda.estado !== ESTADOS_TIENDA.ACTIVO) throw errorTiendaNoEncontrada();
+  return tienda;
+}
+
+/**
+ * Igual que obtenerTiendaActivaOFallar, y además exige que el usuario pueda operar esa tienda
+ * (regla por tienda). Tienda ajena = el mismo 404 de tienda inexistente. Es la PRIMERA llamada de
+ * los casos de uso del implementador: antes de versiones, CATI, blob o cualquier escritura.
+ * @param {object} repo
+ * @param {number} tiendaId
+ * @param {object} acceso  ver domain/compartido/accesoTienda.js
+ * @returns {Promise<object>}
+ */
+async function obtenerTiendaDelUsuarioOFallar(repo, tiendaId, acceso) {
+  const tienda = await obtenerTiendaActivaOFallar(repo, tiendaId);
+  exigirTiendaDelUsuario(acceso, tienda.codigo, errorTiendaNoEncontrada);
   return tienda;
 }
 
@@ -115,10 +131,11 @@ function marcaDisponibilidad({ disponible, actualizadoEn, desactualizado }) {
  * @param {object} repo
  * @param {{ obtenerInventarioTienda: Function }} inventarioPort
  * @param {number} tiendaId
+ * @param {object} acceso  filtro por tienda del usuario
  * @returns {Promise<object>}
  */
-async function obtenerResumenImplementacion(repo, inventarioPort, tiendaId) {
-  const tienda    = await obtenerTiendaActivaOFallar(repo, tiendaId);
+async function obtenerResumenImplementacion(repo, inventarioPort, tiendaId, acceso) {
+  const tienda    = await obtenerTiendaDelUsuarioOFallar(repo, tiendaId, acceso);
   const versiones = await repo.listarVersionesAsignadas(tiendaId);
 
   const base = { tienda: datosTienda(tienda), umbralImplementable: UMBRAL_IMPLEMENTABLE };
@@ -197,10 +214,11 @@ async function armarFilasProductos(repo, skuRepo, versionIds, consultar, skusPer
  * @param {number} tiendaId
  * @param {number[]} [versionIds]  sin él, todas las versiones asignadas
  * @param {{ cargarVersion: Function }} [skuRepo]  para los números de gancho (guardados o calculados)
+ * @param {object} acceso  filtro por tienda del usuario
  * @returns {Promise<object>}
  */
-async function obtenerProductosImplementacion(repo, inventarioPort, tiendaId, versionIds, skuRepo) {
-  const tienda    = await obtenerTiendaActivaOFallar(repo, tiendaId);
+async function obtenerProductosImplementacion(repo, inventarioPort, tiendaId, versionIds, skuRepo, acceso) {
+  const tienda    = await obtenerTiendaDelUsuarioOFallar(repo, tiendaId, acceso);
   const versiones = await obtenerVersionesAsignadasOFallar(repo, tiendaId, versionIds);
 
   const { data, consulta } = await armarFilasProductos(
@@ -407,6 +425,7 @@ async function exportarProductosPorVersion(
 
 module.exports = {
   obtenerTiendaActivaOFallar,
+  obtenerTiendaDelUsuarioOFallar,
   obtenerVersionesAsignadasOFallar,
   obtenerResumenImplementacion,
   obtenerProductosImplementacion,

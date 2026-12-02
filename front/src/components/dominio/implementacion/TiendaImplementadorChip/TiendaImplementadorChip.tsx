@@ -13,7 +13,13 @@ function IconoTienda() {
 
 /** Tienda del Implementador en el topbar, con el botón para cambiarla. */
 export function TiendaImplementadorChip() {
-  const { tienda, abrirSelector } = useTiendaImplementador();
+  const { tienda, abrirSelector, tiendasDisponibles, estadoTiendas } = useTiendaImplementador();
+  const listaCargada = estadoTiendas === 'ok';
+
+  // Sin tiendas asignadas no hay nada que elegir: el estado vacío de la página lo explica.
+  if (!tienda && listaCargada && tiendasDisponibles.length === 0) return null;
+  // Con una sola tienda no hay nada que cambiar.
+  const puedeCambiar = !(listaCargada && tiendasDisponibles.length === 1);
 
   if (!tienda) {
     return (
@@ -25,7 +31,7 @@ export function TiendaImplementadorChip() {
   }
 
   return (
-    <span className="tienda-chip">
+    <span className="tienda-chip" title={puedeCambiar ? undefined : tienda.nombre}>
       <span className="tienda-chip__icono">
         <IconoTienda />
       </span>
@@ -33,14 +39,16 @@ export function TiendaImplementadorChip() {
         {tienda.nombre}
       </span>
       <span className="tienda-chip__codigo">{tienda.codigo}</span>
-      <button
-        type="button"
-        className="tienda-chip__cambiar"
-        onClick={abrirSelector}
-        aria-label={`Cambiar tienda (actual: ${tienda.nombre})`}
-      >
-        Cambiar
-      </button>
+      {puedeCambiar && (
+        <button
+          type="button"
+          className="tienda-chip__cambiar"
+          onClick={abrirSelector}
+          aria-label={`Cambiar tienda (actual: ${tienda.nombre})`}
+        >
+          Cambiar
+        </button>
+      )}
     </span>
   );
 }

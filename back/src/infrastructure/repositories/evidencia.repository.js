@@ -25,6 +25,8 @@ function mapEvidencia(row) {
     subidoPor:      row.subido_por,
     subidoPorNombre: row.subido_por_nombre,
     createdAt:      row.created_at,
+    // Solo lo trae buscarPorId (join con Tienda); en los listados queda null y no se usa.
+    tiendaCodigo:   row.tienda_codigo ?? null,
   };
 }
 
@@ -63,8 +65,18 @@ async function listarPorTiendaYVersion(tiendaId, versionId) {
 
 // ─── buscarPorId ─────────────────────────────────────────────────────────────
 
+// Trae también el código de la tienda de la evidencia: lo usa el filtro por tienda del usuario.
+// Select explícito: `id` y `created_at` salen de la evidencia, no de Tienda.
+function consultaBuscarPorId(conexion, id) {
+  return conexion(TABLA_EVIDENCIA)
+    .leftJoin('Tienda', 'Tienda.id', `${TABLA_EVIDENCIA}.tienda_id`)
+    .select(`${TABLA_EVIDENCIA}.*`, 'Tienda.codigo as tienda_codigo')
+    .where(`${TABLA_EVIDENCIA}.id`, id)
+    .first();
+}
+
 async function buscarPorId(id) {
-  const row = await db(TABLA_EVIDENCIA).where('id', id).first();
+  const row = await consultaBuscarPorId(db, id);
   return row ? mapEvidencia(row) : null;
 }
 
@@ -88,6 +100,8 @@ module.exports = {
   gondolaPerteneceAVersion,
   listarPorTiendaYVersion,
   buscarPorId,
+  consultaBuscarPorId,
+  mapEvidencia,
   crear,
   eliminar,
 };

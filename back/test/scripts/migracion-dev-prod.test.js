@@ -93,6 +93,14 @@ test('compararEsquema detecta collation, filtro, tabla faltante y tablas extra',
   assert.match(difs[0], /Otra/);
 });
 
+test('compararEsquema ignora AccesoFueraDeTienda y ORDEN_TABLAS no la contiene (C-24)', () => {
+  const prod = esquemaBase();
+  prod.AccesoFueraDeTienda = prod.Tienda;
+  assert.deepEqual(compararEsquema(esquemaBase(), prod), []);
+  assert.ok(!plan.ORDEN_TABLAS.includes('AccesoFueraDeTienda'));
+  assert.ok(plan.TABLAS_EXCLUIDAS.includes('AccesoFueraDeTienda'));
+});
+
 test('expresionSelect y tamanoLote', () => {
   assert.equal(expresionSelect({ nombre: 'f', tipo: 'datetime2' }), 'CONVERT(varchar(27), [f], 121) AS [f]');
   assert.equal(expresionSelect({ nombre: 'm', tipo: 'decimal' }), 'CAST([m] AS varchar(40)) AS [m]');

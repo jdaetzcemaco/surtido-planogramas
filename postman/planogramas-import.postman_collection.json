@@ -590,6 +590,12 @@
       "value": "",
       "type": "string",
       "description": "JWT de CAO de un usuario sin la regla A (p. ej. solo PLA009/PLA010). Definirlo en el entorno de Postman, no se versiona. Vacío: se omite el 403 de la carpeta 22."
+    },
+    {
+      "key": "FILTRO_TIENDA_ESPERADO",
+      "value": "observar",
+      "type": "string",
+      "description": "Modo del filtro por tienda del ambiente contra el que se corre: 'observar' o 'bloquear'. Debe coincidir con el App Setting FILTRO_TIENDA (no se puede leer por la API). Lo usan los requests de la carpeta 16, 17 y tiendas que van con TOKEN_CAO_SIN_REGLA_A."
     }
   ],
   "item": [
@@ -16749,6 +16755,62 @@
                 }
               ],
               "response": []
+            },
+            {
+              "name": "200 - Usuario sin regla A: con bloquear no ve las tiendas fixture",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/tiendas",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tiendas"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 200 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "pm.test('es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                      "if (modo === 'bloquear') pm.test('ninguna tienda fixture aparece en la respuesta', () => { const ids = pm.response.json().map((t) => t.id); ['tiendaIdExistente', 'tiendaIdExistente2', 'tiendaIdExistente3', 'tiendaIdImplementacion'].forEach((v) => pm.expect(ids).to.not.include(Number(pm.collectionVariables.get(v)))); });"
+                    ]
+                  }
+                }
+              ],
+              "response": []
             }
           ]
         },
@@ -17438,6 +17500,63 @@
                       "pm.test('Code NOT_FOUND', () => {",
                       "  pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND');",
                       "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "404 (bloquear) / 200 (observar) - Usuario sin regla A en tienda ajena",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/tiendas/{{tiendaIdExistente}}/planogramas",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tiendas",
+                    "{{tiendaIdExistente}}",
+                    "planogramas"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
                     ]
                   }
                 }
@@ -20030,6 +20149,63 @@
                 }
               ],
               "response": []
+            },
+            {
+              "name": "404 (bloquear) / 200 (observar) - Usuario sin regla A en tienda ajena",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/tiendas/{{tiendaIdImplementacion}}/implementacion",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tiendas",
+                    "{{tiendaIdImplementacion}}",
+                    "implementacion"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
             }
           ]
         },
@@ -20304,6 +20480,64 @@
                       "pm.test('Status 404', () => pm.response.to.have.status(404));",
                       "pm.test('Error NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));",
                       "pm.test('details.versionIds trae solo el id no asignado', () => pm.expect(pm.response.json().error.details.versionIds).to.eql([Number(pm.collectionVariables.get('versionIdImplementacionNoAsignada'))]));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "404 (bloquear) / 200 (observar) - Usuario sin regla A en tienda ajena",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/tiendas/{{tiendaIdImplementacion}}/implementacion/productos",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tiendas",
+                    "{{tiendaIdImplementacion}}",
+                    "implementacion",
+                    "productos"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
                     ]
                   }
                 }
@@ -22761,6 +22995,65 @@
                 }
               ],
               "response": []
+            },
+            {
+              "name": "404 (bloquear) / 200 (observar) - Usuario sin regla A en tienda ajena",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/tiendas/{{tiendaIdExistente}}/versiones/{{versionIdEvidencias}}/evidencias",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tiendas",
+                    "{{tiendaIdExistente}}",
+                    "versiones",
+                    "{{versionIdEvidencias}}",
+                    "evidencias"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
             }
           ]
         },
@@ -23210,6 +23503,79 @@
                 }
               ],
               "response": []
+            },
+            {
+              "name": "404 (bloquear) / 201 (observar) - Usuario sin regla A en tienda ajena",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/tiendas/{{tiendaIdExistente}}/versiones/{{versionIdEvidencias}}/evidencias",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "tiendas",
+                    "{{tiendaIdExistente}}",
+                    "versiones",
+                    "{{versionIdEvidencias}}",
+                    "evidencias"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"gondola_id\": \"{{gondolaIdEvidencias}}\",\n  \"nombre_original\": \"gondola 1 postman.png\",\n  \"tipo_mime\": \"image/png\",\n  \"subido_por\": \"999\",\n  \"subido_por_nombre\": \"FALSO\",\n  \"archivo_base64\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 201;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
             }
           ]
         },
@@ -23310,6 +23676,63 @@
                     "exec": [
                       "pm.test('Status 404', () => pm.response.to.have.status(404));",
                       "pm.test('Error NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "404 (bloquear) / 200 (observar) - Usuario sin regla A en evidencia de tienda ajena",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/evidencias/{{evidenciaIdListado}}/descargar",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "evidencias",
+                    "{{evidenciaIdListado}}",
+                    "descargar"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 200;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
                     ]
                   }
                 }
@@ -23443,6 +23866,62 @@
                     "exec": [
                       "pm.test('Status 404', () => pm.response.to.have.status(404));",
                       "pm.test('Error NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "404 (bloquear) / 403 (observar) - Usuario sin regla A en evidencia de tienda ajena",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/evidencias/{{evidenciaIdDeOtroUsuario}}",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "evidencias",
+                    "{{evidenciaIdDeOtroUsuario}}"
+                  ]
+                },
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{TOKEN_CAO_SIN_REGLA_A}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Necesita un token CAO de un usuario SIN la regla A (solo PLA009/PLA010) cuyas tiendas asignadas NO incluyan la tienda fixture, en TOKEN_CAO_SIN_REGLA_A (seed manual, no se versiona). Si está vacío, el request se omite. Esperado según FILTRO_TIENDA_ESPERADO: 'bloquear' -> 404 NOT_FOUND; 'observar' -> el código actual."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (!pm.variables.get('TOKEN_CAO_SIN_REGLA_A')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const modo = pm.variables.get('FILTRO_TIENDA_ESPERADO') || 'observar';",
+                      "const esperado = modo === 'bloquear' ? 404 : 403;",
+                      "pm.test('Status ' + esperado + ' (FILTRO_TIENDA=' + modo + ')', () => pm.response.to.have.status(esperado));",
+                      "if (modo === 'bloquear') pm.test('error.code = NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
                     ]
                   }
                 }

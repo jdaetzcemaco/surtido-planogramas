@@ -5,6 +5,7 @@
  */
 
 const { ESTADOS, FILTRO_ESTADO_TODOS, validarGrupoSinVersionEspecial } = require('./tienda.entity');
+const { exigirTiendaDelUsuario, tiendasVisibles } = require('../compartido/accesoTienda');
 
 // ─── Helpers privados ────────────────────────────────────────────────────────
 
@@ -34,24 +35,29 @@ function resolverFiltroEstado(estado) {
  * Lista las tiendas de la cadena. Por defecto solo activas; si `sinVersionEspecial`
  * viene en true, delega en la variante que excluye tiendas ya clonadas de esa base.
  * @param {object} repo
+ * El resultado se filtra por las tiendas del usuario (regla por tienda): el analista las ve todas;
+ * el resto solo las suyas (con `observar` se ve todo). No registra: no hay una tienda pedida.
+ * @param {object} repo
  * @param {{ tipo?, estado?, sinVersionEspecial?, planogramaId?, versionBaseId? }} filtros
+ * @param {object} acceso  ver domain/compartido/accesoTienda.js
  * @returns {Promise<object[]>}
  */
-async function listarTiendas(repo, filtros) {
+async function listarTiendas(repo, filtros, acceso) {
   validarGrupoSinVersionEspecial(filtros);
 
   const estado = resolverFiltroEstado(filtros.estado);
 
   if (filtros.sinVersionEspecial) {
-    return repo.listarDisponiblesParaVersionEspecial({
+    const disponibles = await repo.listarDisponiblesParaVersionEspecial({
       planogramaId:  filtros.planogramaId,
       versionBaseId: filtros.versionBaseId,
       tipo:          filtros.tipo,
       estado,
     });
+    return tiendasVisibles(acceso, disponibles);
   }
 
-  return repo.listar({ tipo: filtros.tipo, estado });
+  return tiendasVisibles(acceso, await repo.listar({ tipo: filtros.tipo, estado }));
 }
 
 /**
@@ -98,11 +104,14 @@ async function editarTienda(repo, id, cambios) {
  * @param {object} repo
  * @param {number} tiendaId
  * @param {{ departamento? }} filtros
+ * @param {object} acceso  ver domain/compartido/accesoTienda.js
  * @returns {Promise<{ tienda: object, planogramas: object[], mensaje?: string }>}
  */
-async function obtenerPlanogramasDeTienda(repo, tiendaId, filtros) {
+async function obtenerPlanogramasDeTienda(repo, tiendaId, filtros, acceso) {
   const tienda = await repo.buscarPorId(tiendaId);
   if (!tienda) throw errorNotFound(tiendaId);
+  // Tienda ajena: el mismo 404 que una tienda inexistente (indistinguible).
+  exigirTiendaDelUsuario(acceso, tienda.codigo, () => errorNotFound(tiendaId));
 
   const planogramas = await repo.listarPlanogramasPublicados(tiendaId, filtros);
 

@@ -6,6 +6,8 @@
  */
 
 const { ESTADOS_MONTABLES } = require('../asignacion/asignacion.entity');
+// Se movió a compartido/ para que permisos.js no dependa de implementación; se re-exporta abajo.
+const { normalizarCodigoCentro } = require('../compartido/codigoTienda');
 
 /** Una versión es implementable si el % de productos con inventario es ESTRICTAMENTE mayor. */
 const UMBRAL_IMPLEMENTABLE = 85;
@@ -42,15 +44,6 @@ function errorVersionNoEncontrada(versionIds) {
 }
 
 // ─── Reglas ──────────────────────────────────────────────────────────────────
-
-/**
- * Normaliza un código de tienda / centro SAP para compararlos (sin mayúsculas ni espacios).
- * @param {string|null|undefined} codigo
- * @returns {string}
- */
-function normalizarCodigoCentro(codigo) {
-  return String(codigo ?? '').replace(/\s+/g, '').toUpperCase();
-}
 
 /**
  * Porcentaje de productos con inventario, redondeado a 1 decimal. 0 productos → 0.

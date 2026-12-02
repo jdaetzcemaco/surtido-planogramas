@@ -15,6 +15,10 @@ const CONTENEDOR_DESTINO = 'adjuntos';
 const BASE_URL_ORIGEN = `https://${CUENTA_BLOB}.blob.core.windows.net/${CONTENEDOR_ORIGEN}/`;
 const BASE_URL_DESTINO = `https://${CUENTA_BLOB}.blob.core.windows.net/${CONTENEDOR_DESTINO}/`;
 
+// Tablas propias de cada ambiente: no se migran ni cuentan como "tabla extra en PROD".
+// AccesoFueraDeTienda contiene números de empleado y es el registro de accesos de ese ambiente.
+const TABLAS_EXCLUIDAS = Object.freeze(['AccesoFueraDeTienda']);
+
 // Orden topológico de carga; el vaciado usa el inverso.
 const ORDEN_TABLAS = [
   'Tienda', 'Accesorio', 'Producto', 'Planograma', 'EdicionAsignacion', 'PlanogramaSubcategoria',
@@ -111,7 +115,7 @@ function compararEsquema(dev, prod) {
     if (fks(d) !== fks(p)) dif.push(`${tabla}: FKs distintas (DEV: ${fks(d)} · PROD: ${fks(p)})`);
   }
   for (const tabla of Object.keys(prod)) {
-    if (!ORDEN_TABLAS.includes(tabla) && !tabla.startsWith('knex_migrations')) {
+    if (!ORDEN_TABLAS.includes(tabla) && !TABLAS_EXCLUIDAS.includes(tabla) && !tabla.startsWith('knex_migrations')) {
       dif.push(`${tabla}: tabla extra en PROD`);
     }
   }
@@ -234,7 +238,7 @@ async function enParalelo(items, limite, fn, detener = () => false) {
 
 module.exports = {
   BD_ORIGEN, BD_DESTINO, SERVIDOR, CUENTA_BLOB, CONTENEDOR_ORIGEN, CONTENEDOR_DESTINO,
-  BASE_URL_ORIGEN, BASE_URL_DESTINO, ORDEN_TABLAS, AUTORREFERENCIAS, TABLAS_CON_BLOB,
+  BASE_URL_ORIGEN, BASE_URL_DESTINO, ORDEN_TABLAS, TABLAS_EXCLUIDAS, AUTORREFERENCIAS, TABLAS_CON_BLOB,
   FIXTURES_DESTINO, TIPOS_TEXTO_FECHA, TIPOS_TEXTO_DECIMAL, TIPOS_DIRECTOS,
   parsearArgs, validarIdentidad, expresionSelect, compararEsquema, tamanoLote, ordenarPorPk,
   hashFilas, reescribirBlob, verificarBlobsFilas, evaluarContenidoDestino, blobYaIdentico,

@@ -3,23 +3,25 @@ import { createPortal } from 'react-dom';
 import { Modal } from '../../../ui/Modal/Modal';
 import { Button } from '../../../ui/Button/Button';
 import { EmptyState } from '../../../ui/EmptyState/EmptyState';
-import { useTiendas } from '../../../../hooks/useTiendas';
 import { TIPO_TIENDA_META } from '../../../../constants/tiendas';
 import { contieneTexto } from '../../../../domain/implementacion/filtrosColumna';
 import type { TiendaImplementador } from '../../../../types/implementacion';
+import type { Tienda } from '../../../../types/tienda';
 import './ElegirTiendaModal.css';
-
-const SOLO_ACTIVAS = { estado: 'activo' } as const;
 
 interface ElegirTiendaModalProps {
   actual: TiendaImplementador | null;
+  /** Tiendas que el usuario puede elegir (las consulta el provider, una sola vez). */
+  tiendas: Tienda[];
+  cargando: boolean;
+  error: boolean;
+  onReintentar: () => void;
   onElegir: (tienda: TiendaImplementador) => void;
   onClose: () => void;
 }
 
 /** Selector de la tienda del Implementador entre las tiendas activas. */
-export function ElegirTiendaModal({ actual, onElegir, onClose }: ElegirTiendaModalProps) {
-  const { tiendas, cargando } = useTiendas(SOLO_ACTIVAS);
+export function ElegirTiendaModal({ actual, tiendas, cargando, error, onReintentar, onElegir, onClose }: ElegirTiendaModalProps) {
   const [busqueda, setBusqueda] = useState('');
 
   const visibles = useMemo(
@@ -57,11 +59,19 @@ export function ElegirTiendaModal({ actual, onElegir, onClose }: ElegirTiendaMod
       </label>
 
       {cargando ? (
-        <p className="elegir-tienda__cargando">Cargando tiendas…</p>
+        <p className="elegir-tienda__cargando" role="status">Cargando tiendas…</p>
+      ) : error ? (
+        <div role="alert">
+          <EmptyState
+            titulo="No se pudieron cargar tus tiendas"
+            hint="Revisa tu conexión e inténtalo de nuevo."
+            accion={<Button variante="outline" onClick={onReintentar}>Reintentar</Button>}
+          />
+        </div>
       ) : visibles.length === 0 ? (
         <EmptyState
-          titulo={tiendas.length === 0 ? 'No hay tiendas activas' : 'Ninguna tienda coincide'}
-          hint={tiendas.length === 0 ? undefined : 'Prueba con otro nombre o código.'}
+          titulo={tiendas.length === 0 ? 'No tienes tiendas asignadas' : 'Ninguna tienda coincide'}
+          hint={tiendas.length === 0 ? 'Solicita acceso a Mesa de Ayuda.' : 'Prueba con otro nombre o código.'}
         />
       ) : (
         <ul className="elegir-tienda__lista">

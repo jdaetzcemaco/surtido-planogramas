@@ -6,6 +6,7 @@
  */
 
 const usecases           = require('../../domain/implementacion/implementacion.usecases');
+const { accesoTiendaDe } = require('../compartido/accesoTienda');
 const implementacionRepo = require('../../infrastructure/repositories/implementacion.repository');
 const inventarioTienda   = require('../../infrastructure/cati/inventarioTienda');
 const skuVersionRepo     = require('../../infrastructure/repositories/skuVersion.repository');
@@ -27,7 +28,9 @@ const CONTENT_TYPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreads
 async function obtenerResumen(req, res, next) {
   try {
     const tiendaId  = parsearEnteroPositivo(req.params.tiendaId, 'tiendaId');
-    const resultado = await usecases.obtenerResumenImplementacion(implementacionRepo, inventarioTienda, tiendaId);
+    const resultado = await usecases.obtenerResumenImplementacion(
+      implementacionRepo, inventarioTienda, tiendaId, accesoTiendaDe(req),
+    );
     res.json(resultado);
   } catch (err) {
     next(err);
@@ -39,7 +42,7 @@ async function obtenerProductos(req, res, next) {
     const tiendaId   = parsearEnteroPositivo(req.params.tiendaId, 'tiendaId');
     const versionIds = parsearListaEnterosPositivos(req.query.versionIds, 'versionIds');
     const resultado  = await usecases.obtenerProductosImplementacion(
-      implementacionRepo, inventarioTienda, tiendaId, versionIds, skuVersionRepo,
+      implementacionRepo, inventarioTienda, tiendaId, versionIds, skuVersionRepo, accesoTiendaDe(req),
     );
     res.json(resultado);
   } catch (err) {

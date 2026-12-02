@@ -11,6 +11,7 @@ const env        = require('../../config/env');
 const router     = require('./routes');
 const notFound   = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
+const { crearServicioNoDisponible } = require('./middlewares/servicioNoDisponible');
 
 const app = express();
 
@@ -19,6 +20,11 @@ app.use(helmet());
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 app.use(cors({ origin: env.CORS_ORIGIN }));
+
+// ─── Modo degradado ───────────────────────────────────────────────────────────
+// Va después de cors (el front puede leer el 503) y antes de los parsers y del router: con una
+// variable obligatoria ausente no se parsea ningún body ni se valida el token.
+app.use('/api/v1', crearServicioNoDisponible(env.variablesInvalidas));
 
 // ─── Parseo de body ───────────────────────────────────────────────────────────
 // Límite subido de 100kb (default) a 8mb: el Agente Extractor de Imagen Numerada y las evidencias

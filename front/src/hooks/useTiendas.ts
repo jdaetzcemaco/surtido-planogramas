@@ -3,6 +3,7 @@ import { tiendasService, type FiltrosTiendas } from '../services/tiendas.service
 import { ApiError } from '../services/httpClient';
 import { useToast } from '../context/ToastContext';
 import { mensajeDeError } from '../utils/errors';
+import { cargaPendiente } from '../domain/implementacion/seleccionTienda';
 import type {
   CrearTiendaInput,
   EditarTiendaInput,
@@ -15,7 +16,11 @@ import type {
 export function useTiendas(filtros: FiltrosTiendas | null) {
   const [tiendas, setTiendas] = useState<Tienda[]>([]);
   const [cargando, setCargando] = useState(filtros !== null);
+  // Distingue "sin tiendas" de "falló la carga" (el toast avisa, pero el llamador decide qué pintar).
+  const [error, setError] = useState(false);
   const [recargas, setRecargas] = useState(0);
+  // Clave de filtros de la última carga terminada: evita un render con 'ok' y la lista aún vacía.
+  const [claveCargada, setClaveCargada] = useState<string | null>(null);
   const { mostrarToast } = useToast();
 
   // Los objetos de filtro se recrean en cada render del llamador; se dispara el efecto por su
@@ -28,19 +33,28 @@ export function useTiendas(filtros: FiltrosTiendas | null) {
     const actuales = filtrosRef.current;
     if (actuales === null) {
       setTiendas([]);
+      setError(false);
       return;
     }
     setCargando(true);
+    setError(false);
     tiendasService
       .listar(actuales)
       .then(setTiendas)
-      .catch((err) => mostrarToast(mensajeDeError(err, 'No se pudieron cargar las tiendas'), 'error'))
-      .finally(() => setCargando(false));
+      .catch((err) => {
+        setTiendas([]);
+        setError(true);
+        mostrarToast(mensajeDeError(err, 'No se pudieron cargar las tiendas'), 'error');
+      })
+      .finally(() => {
+        setClaveCargada(filtrosKey);
+        setCargando(false);
+      });
   }, [filtrosKey, recargas, mostrarToast]);
 
   const recargar = useCallback(() => setRecargas((n) => n + 1), []);
 
-  return { tiendas, cargando, recargar };
+  return { tiendas, cargando: cargando || cargaPendiente(cargando, claveCargada, filtrosKey), error, recargar };
 }
 
 /** Versiones publicadas asignadas a una tienda (modal "Planogramas publicados"). */

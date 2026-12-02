@@ -12,6 +12,7 @@ const { MIME_TYPES_EVIDENCIA } = require('../../domain/evidencia/evidencia.entit
 const evidenciaRepo      = require('../../infrastructure/repositories/evidencia.repository');
 const implementacionRepo = require('../../infrastructure/repositories/implementacion.repository');
 const blobStorage        = require('../../infrastructure/storage/blobClient');
+const { accesoTiendaDe } = require('../compartido/accesoTienda');
 const { parsearEnteroPositivo, validarConJoi, usuarioActual, usuarioAuditoria } = require('../compartido/validacion');
 
 // ─── Esquemas de validación ───────────────────────────────────────────────────
@@ -31,7 +32,7 @@ async function listar(req, res, next) {
     const tiendaId  = parsearEnteroPositivo(req.params.tiendaId, 'tiendaId');
     const versionId = parsearEnteroPositivo(req.params.versionId, 'versionId');
     const resultado = await usecases.listarEvidencias(
-      evidenciaRepo, implementacionRepo, tiendaId, versionId, usuarioActual(req),
+      evidenciaRepo, implementacionRepo, tiendaId, versionId, usuarioActual(req), accesoTiendaDe(req),
     );
     res.json(resultado);
   } catch (err) {
@@ -45,7 +46,7 @@ async function agregar(req, res, next) {
     const versionId = parsearEnteroPositivo(req.params.versionId, 'versionId');
     const datos     = validarConJoi(schemaAgregar, req.body ?? {});
     const evidencia = await usecases.agregarEvidencia(
-      evidenciaRepo, implementacionRepo, blobStorage, tiendaId, versionId, datos, usuarioAuditoria(req),
+      evidenciaRepo, implementacionRepo, blobStorage, tiendaId, versionId, datos, usuarioAuditoria(req), accesoTiendaDe(req),
     );
     res.status(201).json(evidencia);
   } catch (err) {
@@ -56,7 +57,7 @@ async function agregar(req, res, next) {
 async function descargar(req, res, next) {
   try {
     const id = parsearEnteroPositivo(req.params.id, 'id');
-    const { evidencia, stream } = await usecases.descargarEvidencia(evidenciaRepo, blobStorage, id);
+    const { evidencia, stream } = await usecases.descargarEvidencia(evidenciaRepo, blobStorage, id, accesoTiendaDe(req));
 
     res.setHeader('Content-Type', evidencia.tipoMime);
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(evidencia.nombreOriginal)}"`);
@@ -70,7 +71,7 @@ async function eliminar(req, res, next) {
   try {
     const id = parsearEnteroPositivo(req.params.id, 'id');
     const { errorBlob, blobPath } = await usecases.eliminarEvidencia(
-      evidenciaRepo, blobStorage, id, usuarioActual(req),
+      evidenciaRepo, blobStorage, id, usuarioActual(req), accesoTiendaDe(req),
     );
     if (errorBlob) {
       console.warn(`[evidencias] Evidencia ${id} eliminada, pero no se pudo borrar el blob ${blobPath}:`, errorBlob.message);

@@ -5,13 +5,27 @@
 
 require('dotenv').config();
 
+const { leerObligatoriaEnumerada } = require('./variablesObligatorias');
+
 // Entero > 0 acotado a un máximo duro; cualquier otro valor cae al defecto.
 function leerEnteroAcotado(valor, defecto, maximo) {
   const n = Number(valor);
   return Number.isInteger(n) && n > 0 ? Math.min(n, maximo) : defecto;
 }
 
+// Variables obligatorias sin valor por defecto: si falta o es inválida, su nombre queda en
+// `variablesInvalidas` y la API arranca en modo degradado (todo /api/v1 responde 503; ver
+// middlewares/servicioNoDisponible.js). Mecanismo reutilizable por otras variables obligatorias.
+const MODOS_FILTRO_TIENDA = ['observar', 'bloquear'];
+const variablesInvalidas = [];
+const modoFiltroTienda = leerObligatoriaEnumerada('FILTRO_TIENDA', MODOS_FILTRO_TIENDA, process.env);
+if (!modoFiltroTienda) variablesInvalidas.push('FILTRO_TIENDA');
+
 module.exports = {
+  // Filtro por tienda del usuario (SIP-05/06/07): observar = registra sin bloquear; bloquear = aplica.
+  filtroTienda: { modo: modoFiltroTienda },
+  variablesInvalidas: Object.freeze(variablesInvalidas),
+
   // Servidor
   PORT:     process.env.PORT     || 3000,
   NODE_ENV: process.env.NODE_ENV || 'development',

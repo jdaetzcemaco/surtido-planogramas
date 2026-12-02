@@ -79,7 +79,7 @@ function mapearUsuario(cuerpo, claims) {
     perfiles,
     // Permisos efectivos = unión de los permisos de todos los perfiles del usuario en el módulo.
     permisos:       Object.freeze([...new Set(perfiles.flatMap((p) => p.permisos))]),
-    // Tiendas del usuario en CAO; el dato aún no está actualizado y no se usa para filtrar (DT-10).
+    // Tiendas del usuario en CAO: se usan para filtrar por tienda (domain/compartido/permisos.js → puedeOperarTienda).
     tiendas:        Object.freeze((Array.isArray(datos.tiendas) ? datos.tiendas : []).map((t) =>
       Object.freeze({ cod_tienda: t?.cod_tienda, nombre: t?.nombre, cod_tipo: t?.cod_tipo }))),
   });

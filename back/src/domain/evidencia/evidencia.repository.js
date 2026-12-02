@@ -35,7 +35,8 @@ module.exports = {
   listarPorTiendaYVersion: async (_tiendaId, _versionId) => { throw new Error('No implementado'); },
 
   /**
-   * Retorna una evidencia por id o null.
+   * Retorna una evidencia por id o null. Incluye `tiendaCodigo` (código de su tienda, o null si la
+   * tienda ya no existe): lo usa el filtro por tienda del usuario.
    * @param {number} id
    * @returns {Promise<object|null>}
    */
