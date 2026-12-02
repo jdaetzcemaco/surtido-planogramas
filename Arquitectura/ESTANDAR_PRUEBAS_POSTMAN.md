@@ -153,11 +153,21 @@ prueba que quedaban montados en tiendas reales llegaron a romper el inventario d
   el id de cada `POST /planogramas` y `POST /tiendas` que responde 201. Todo lo demás (versiones,
   góndolas, niveles, posiciones, adjuntos, evidencias, asignaciones, auditoría) cuelga de esos dos y
   se borra con ellos.
-- `99` llama a `POST /pruebas/limpieza` con esas listas, los SKUs fixture y `skuRealEnCatiNoLocal`
-  (el producto que la prueba de posiciones da de alta desde CATI), y vacía las listas. Si la corrida
-  se corta antes, las listas se conservan y la siguiente corrida completa las limpia.
-- Las rutas `/pruebas/*` solo existen con `PRUEBAS_HABILITADAS=true` y `NODE_ENV` distinto de
-  `production` (local y DEV). La colección no se corre contra prod.
+- **Corrida (SIP-13)**: la variable de colección `corridaId` (UUID) la genera el pre-request de la
+  colección si está vacía y lo envía en el encabezado `X-Corrida-Prueba` de todos los requests. El
+  back registra en `DatoPrueba` lo que la corrida crea (planogramas, tiendas, accesorios y
+  productos); no se edita a mano. `00` incluye el caso `400 - Header de corrida inválido`.
+- `99` llama a `POST /pruebas/limpieza` con `corridaId`, esas listas, los SKUs fixture y
+  `skuRealEnCatiNoLocal` (el producto que la prueba de posiciones da de alta desde CATI). **Solo se
+  borra lo marcado por la misma corrida y el mismo usuario**: lo pedido y no marcado vuelve en
+  `ignorados` y no se toca (los planogramas y tiendas de la corrida no deben aparecer ahí; `skus` y
+  `accesorioIds` sí pueden, si ya existían sin marca). Corrida desconocida o de otro usuario: 404
+  `CORRIDA_NO_ENCONTRADA`. `99` incluye los casos 404 y 400 (sin `corridaId`).
+- Las listas y `corridaId` se vacían **solo si la limpieza responde 200**: si la corrida se corta
+  antes, se conservan y la siguiente corrida reutiliza el mismo UUID y la limpia.
+- Las rutas `/pruebas/*` y el encabezado `X-Corrida-Prueba` solo existen con
+  `PRUEBAS_HABILITADAS=true` y `NODE_ENV` `development` o `test` (local y DEV). La colección no se
+  corre contra prod.
 - **Nunca usar tiendas, planogramas ni productos reales** en una prueba que muta estado: usar
   `tiendaIdExistente`, `tiendaIdExistente2`, `tiendaIdExistente3` (tiendas fixture) o crear el
   recurso en el Setup del módulo.

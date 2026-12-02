@@ -212,6 +212,16 @@ erDiagram
         int         conteo                  "int NOT NULL default 1"
     }
 
+    %% Migración 020 (pendiente de aplicar). Marca de datos creados por una corrida de pruebas Postman (SIP-13). Sin FK ni relaciones; en PROD queda vacía.
+    DatoPrueba {
+        int         id                  PK  "int NOT NULL IDENTITY"
+        uniqueidentifier corrida            "uniqueidentifier NOT NULL"
+        nvarchar    tabla                   "nvarchar(20) NOT NULL — CHECK Planograma | Tienda | Accesorio | Producto"
+        nvarchar    clave                   "nvarchar(50) NOT NULL — id como texto o SKU (UQ con tabla)"
+        nvarchar    creado_por              "nvarchar(50) NOT NULL — número de empleado"
+        datetime2   creado_en               "datetime2 NOT NULL default SYSUTCDATETIME()"
+    }
+
     EdicionAsignacion {
         int         id              PK  "int NOT NULL IDENTITY"
         datetime2   fecha               "datetime2 NOT NULL default getdate()"

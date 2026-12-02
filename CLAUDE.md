@@ -177,8 +177,8 @@ versión, 21 consolidado de tiendas; sin Postman todavía: 13 adjuntos y agente-
 
 | Ambiente | BD | Última migración aplicada | Pendientes | Verificado |
 |----------|----|---------------------------|------------|------------|
-| DEV | `OTB` | `018_autor_nombre_evidencia_adjunto.js` | `019_acceso_fuera_de_tienda.js` (creada en SIP-05/06/07, aplicar al publicar a DEV con confirmación de David) | 2026-10-16 (migrate + rollback + migrate en OTB; `sys.columns`: `nvarchar(150) NULL` en `EvidenciaImplementacion` y `Adjunto`) |
-| PROD | `db-planogramas` | `018_autor_nombre_evidencia_adjunto.js` | `019_acceso_fuera_de_tienda.js` (aplicar al publicar a PROD con confirmación de David) | 2026-10-16 (`npm run migrate:prod`; luego carga de datos de DEV con `migrar:dev-a-prod`, verificada con `--verificar`) |
+| DEV | `OTB` | `018_autor_nombre_evidencia_adjunto.js` | `019_acceso_fuera_de_tienda.js` (creada en SIP-05/06/07) y `020_dato_prueba.js` (SIP-13); aplicar ambas al publicar a DEV con confirmación de David | 2026-10-16 (migrate + rollback + migrate en OTB; `sys.columns`: `nvarchar(150) NULL` en `EvidenciaImplementacion` y `Adjunto`) |
+| PROD | `db-planogramas` | `018_autor_nombre_evidencia_adjunto.js` | `019_acceso_fuera_de_tienda.js` y `020_dato_prueba.js` (aplicar al publicar a PROD con confirmación de David) | 2026-10-16 (`npm run migrate:prod`; luego carga de datos de DEV con `migrar:dev-a-prod`, verificada con `--verificar`) |
 
 > **Mantener esta tabla al día.** Cada vez que se cree una migración nueva o se aplique
 > (`npm run migrate`) en un ambiente, actualizar la fila correspondiente con la última migración

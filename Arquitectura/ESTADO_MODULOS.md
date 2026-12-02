@@ -211,3 +211,10 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
 - Módulo 10: `GET /tiendas` filtra en memoria (ambas ramas); `GET /tiendas/:id/planogramas` da 404 en tienda ajena. Módulo 16: resumen y productos usan `obtenerTiendaDelUsuarioOFallar` como primera llamada. Módulo 17: `EvidenciaImplementacion` se filtra por `tiendaCodigo` (join con `Tienda` en `buscarPorId`); en el DELETE el 404 va antes del 403 de autor.
 - `FILTRO_TIENDA` es obligatoria (sin ella, 503 en toda `/api/v1`). Registro `AccesoFueraDeTienda` (migración 019): contiene números de empleado, **sin retención automática**; la limpieza es manual (David): `DELETE FROM AccesoFueraDeTienda WHERE fecha < @corte` con parámetro. El script DEV→PROD ignora esta tabla.
 - Front: `TiendaImplementadorProvider` consulta `GET /tiendas?estado=activo` una vez (solo modo implementador), preselecciona si hay una sola tienda y muestra "No tienes tiendas asignadas" si no hay ninguna.
+
+## Soporte de pruebas Postman (`/pruebas`, SIP-13)
+
+- `pruebasMontables(env)` (`config/pruebasHabilitadas.js`, lista permitida `development|test` + `PRUEBAS_HABILITADAS=true` + sin variables inválidas) monta, juntos en `routes/index.js`, el middleware `corridaPrueba` y `/pruebas`. `NODE_ENV` es obligatoria y exacta (si no, 503).
+- `X-Corrida-Prueba` (UUID) viaja por `contextoSolicitud` hasta los repositorios de creación (`planograma`, `tienda`, `accesorio`, `producto.crearDesdeCati`) y los fixtures, que registran en `DatoPrueba` (misma transacción que el INSERT) lo que insertan. Contratos en `Contratos/99_pruebas/`.
+- `POST /pruebas/limpieza` borra solo la intersección de lo pedido con lo registrado por `(corridaId, usuario)`; el repositorio vuelve a acotar (defensa en profundidad). No se marca ningún registro existente. El script DEV→PROD excluye `DatoPrueba`.
+- Deuda: DT-99 a DT-104.

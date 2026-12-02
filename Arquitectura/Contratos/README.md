@@ -34,6 +34,7 @@ Los contratos están organizados por recurso e incluyen anotaciones de arquitect
 | `20_importacion/` | Importación del PDF Planograma y del Excel de productos | POST agente-extractor PDF, POST importar-layout, POST importar-productos |
 | `21_consolidado/` | Consolidado Tiendas (SKU–tienda–versión de lo que montan las tiendas; solo lectura) | GET listado, GET opciones de filtro, GET exportar .xlsx |
 | `22_agente_extractor/` | Agente extractor (solo el extractor visual; los demás endpoints: DT-85) | POST visión |
+| `99_pruebas/` | Soporte de pruebas Postman (solo local/DEV; encabezado `X-Corrida-Prueba`) | POST fixtures, POST limpieza |
 
 ---
 

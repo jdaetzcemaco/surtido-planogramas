@@ -112,6 +112,12 @@ aquí en la etapa de cierre.
 | DT-96 | Una versión especial promovida a piloto podía montarse en una tienda que no es su dueña | Media | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Cerrada (SIP-08, 2026-12-02) |
 | DT-97 | `GET /versiones/:id/adjuntos` expone `blobContainer`, `blobPath`, `blobUrl` y `subidoPor` a la regla I | Baja | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Abierta |
 | DT-98 | `promoverVersion`/`archivarVersion` validan el estado fuera de la transacción; doble promoción concurrente repite desmontaje y auditoría | Baja | back | 2026-12-02 · plan `2026-12-02-sip-08-adjuntos` | Abierta |
+| DT-99 | Datos de prueba antiguos sin marca en OTB (fixtures de corridas previas a SIP-13); su limpieza manual debe borrar también sus filas `DatoPrueba` | Baja | datos | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
+| DT-100 | Los repositorios leen la corrida de pruebas desde `contextoSolicitud`; si crecen las tablas marcables, considerar un puerto explícito | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
+| DT-101 | Montar `/pruebas` en PROD depende solo de configuración; pendiente no empaquetar `pruebas.routes.js` en PROD | Baja | despliegue | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
+| DT-102 | `migrar:dev-a-prod` copia a PROD los datos de prueba de DEV | Baja | scripts | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
+| DT-103 | La limpieza puede borrar un producto de prueba curado por un usuario real (C18) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
+| DT-104 | `asegurarExistencia` verifica y luego inserta; dos requests concurrentes con el mismo SKU nuevo → 500 (preexistente) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
 
 ## Detalle
 
@@ -162,8 +168,16 @@ El filtro por tienda está implementado (`FILTRO_TIENDA=observar|bloquear`, tabl
 - **DT-97**: proyectar solo los campos necesarios para la regla I en el listado de adjuntos (revisar `ArchivosVersionModal`).
 - **DT-98**: revalidar el estado dentro de la transacción de promover/archivar (misma familia que DT-20).
 
+### DT-99 a DT-104 — Datos de prueba (SIP-13)
+- **DT-99**: limpiar a mano los fixtures antiguos de OTB y sus filas `DatoPrueba` si las hubiera.
+- **DT-100**: puerto explícito para la corrida si crecen las tablas marcables.
+- **DT-101**: no empaquetar `pruebas.routes.js` en el artefacto de PROD.
+- **DT-102**: excluir los datos de prueba en `migrar:dev-a-prod`.
+- **DT-103**: no borrar productos curados por un usuario real (C18 del plan).
+- **DT-104**: carrera de `asegurarExistencia`.
+
 ### DT-11 — Acciones con la regla transitoria A
-Solicitar a IT CAO permisos para: archivar planograma; promover, archivar y guardar (cambio de
+(SIP-13: `/pruebas/*` sigue con la regla A transitoria, sin permiso propio en CAO.) Solicitar a IT CAO permisos para: archivar planograma; promover, archivar y guardar (cambio de
 estado) de versión; gestionar adjuntos; gestionar accesorios; editar dimensiones de producto; agente
 extractor (foto/PDF/IA, incluido `/vision`, que nace con la regla A); voz; Consolidado Tiendas (+3 rutas `/consolidado/*`; la descarga usa el mismo permiso que la
 vista, decisión D1 revisable del plan `2026-10-15-consolidado-tiendas`). Mientras tanto un perfil con un subconjunto de PLA001–PLA008 queda

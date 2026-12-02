@@ -49,7 +49,10 @@ rama local que siga al fork. La antigua rama `deploy-fork` ya se eliminó y no s
 Solo cuando el usuario lo pida.
 
 **Paso 0 (obligatorio, SIP-05/06/07):** antes del push al fork, cargar `FILTRO_TIENDA=observar` en App
-Settings de `planogramas-api-dev` y aplicar la migración 019 en DEV (con confirmación de David). Sin la
+Settings de `planogramas-api-dev`, confirmar que `NODE_ENV` está en App Settings con el valor exacto
+`development` (minúsculas, sin espacios; ausente o distinta → 503) y aplicar las migraciones 019 **y 020**
+en DEV (con confirmación de David). Sin la 020 el alta de SKU desde CATI responde 500 aunque no se use el
+encabezado `X-Corrida-Prueba` (el repositorio limpia la tabla `DatoPrueba`, que no existe). Sin la
 variable toda `/api/v1/*` responde 503; si el *Health check* de App Service apunta a `/api/v1/health`,
 revisarlo (o desactivarlo) porque en modo degradado reciclaría la instancia en bucle.
 
@@ -74,8 +77,10 @@ Solo cuando el usuario lo pida **explícitamente para prod**. Prod siempre sale 
 `develop`; lo normal es haberlo publicado y probado en DEV antes.
 
 **Paso 0 (obligatorio, SIP-05/06/07):** antes del push al fork, cargar `FILTRO_TIENDA` (`observar` al
-inicio) en App Settings de `planogramas-api-prod`, aplicar la migración 019 en PROD (`npm run migrate:prod`,
-con confirmación de David) y revisar el *Health check* de App Service (ver §6).
+inicio) en App Settings de `planogramas-api-prod`, confirmar `NODE_ENV` con el valor exacto `production`
+(minúsculas, sin espacios; ausente o distinta → 503), aplicar las migraciones 019 **y 020** en PROD
+(`npm run migrate:prod`, con confirmación de David; sin la 020 el alta de SKU desde CATI responde 500
+aunque no se use el encabezado `X-Corrida-Prueba`) y revisar el *Health check* de App Service (ver §6).
 
 ```bash
 # 1. Promover develop → main en origin (fast-forward: main queda idéntica a develop).
@@ -141,8 +146,8 @@ el script se detiene en el siguiente punto seguro y revierte; si cayó durante e
 
 Checklist (solo tras aprobación del usuario):
 
-0. **FILTRO_TIENDA** cargada en App Settings de prod y migración 019 aplicada (ver paso 0 de §4).
-1. **O1** Portal: `planogramas-api-prod` con `NODE_ENV=production`, sin `PRUEBAS_HABILITADAS=true`,
+0. **FILTRO_TIENDA** cargada en App Settings de prod y migraciones 019 y 020 aplicadas (ver paso 0 de §4).
+1. **O1** Portal: `planogramas-api-prod` con `NODE_ENV=production` (exacto, en minúsculas; si falta o es inválido la API responde 503), sin `PRUEBAS_HABILITADAS=true`,
    `AZURE_STORAGE_CONTAINER_ADJUNTOS=adjuntos` en `planogramasstorage`. `conexion.prod.json` con el
    login de administración. Confirmar que nadie edita DEV durante la ventana.
 2. **O2** `npm run migrate:prod` (aplica `018`) y `npm run migrate:prod:status`: sin pendientes.
@@ -181,7 +186,7 @@ reinicia la app y no requiere redeploy.
 
 | Variable | Notas |
 |---|---|
-| `NODE_ENV` | `production` en prod, `development` en dev. Con `development` los errores 500 devuelven `details` con el mensaje interno; nunca usar ese valor en prod. No usar `prod`: Express y las librerías solo reconocen `production`. |
+| `NODE_ENV` | **Obligatoria**, sin valor por defecto, valor exacto en minúsculas: `production` en prod, `development` en dev (`test` solo para las pruebas automáticas). Ausente o inválida (`prod`, `Production`, con espacios) la API entra en modo degradado: toda `/api/v1/*` responde 503 y `/pruebas` no se monta (prerrequisito: confirmar el valor en App Settings de DEV y PROD antes de publicar). Con `development` los errores 500 devuelven `details` con el mensaje interno; nunca usar ese valor en prod. El `.env` local necesita `NODE_ENV=development`. |
 | `PORT` | La asigna Azure; no configurarla. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SCHEMA`, `DB_ENCRYPT`, `DB_TRUST_SERVER_CERTIFICATE` | SQL Server del ambiente. |
 | `CORS_ORIGIN` | URL del Static Web App del mismo ambiente. |
@@ -192,7 +197,7 @@ reinicia la app y no requiere redeploy.
 | `OPENIA_TOKEN`, `OPENAI_MODEL` | Agentes de `back/src/agents/`. |
 | `N8N_VISION_WEBHOOK_URL`, `N8N_API_KEY`, `N8N_AUTH_HEADER_NAME` | Extractor visual (`POST /agente-extractor/vision`): URL https del webhook de n8n (sensible), secreto del Header Auth y nombre del header (`SIP`). **Desplegar el back con estas variables antes o junto con el front**: sin ellas el extractor responde 503. Estado: **DEV configurado (2026-12-01)**; PROD pendiente. Futuro: Key Vault (DT-86). |
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_ADJUNTOS` | Adjuntos en Azure Blob. La connection string debe incluir `AccountKey`: con ella el backend firma las URLs SAS de subida y descarga de adjuntos. |
-| `PRUEBAS_HABILITADAS` | `true` solo en DEV: monta `/pruebas/fixtures` y `/pruebas/limpieza` para la colección Postman. En prod no se define (y con `NODE_ENV=production` no se monta aunque esté). |
+| `PRUEBAS_HABILITADAS` | `true` solo en DEV: monta `/pruebas/fixtures` y `/pruebas/limpieza` y habilita el encabezado `X-Corrida-Prueba` para la colección Postman. Se monta solo con `PRUEBAS_HABILITADAS=true` y `NODE_ENV` `development` o `test` (lista permitida) y sin variables obligatorias inválidas. En prod no se define. Si aparece el log `[pruebas] rutas de soporte montadas` en PROD, es una alarma: quitar la variable. Requiere la migración 020 (tabla `DatoPrueba`), que se aplica al publicar junto con la 019. |
 
 ### `CAO_COD_MODULO=PLANOGRAMA`: orden obligatorio (S-06)
 
