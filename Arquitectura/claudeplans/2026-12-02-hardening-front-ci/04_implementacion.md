@@ -129,3 +129,21 @@ Fuentes: `05_revision_seguridad.md` y `05_revision_calidad.md`.
 | Cal M-07 | Declaración explícita sobre `--no-verify` en el procedimiento de la rama de prueba |
 
 Verificación: `cd front && npm test` 17 archivos, 205 pruebas en verde; `npx tsc -b` sin errores; `node --check scripts/configSwa.mjs` correcto; `bash -n` de `escanear.sh` y `probar-reglas.sh` correcto; `.gitleaks.toml` parsea con `tomllib`. Sin `node --test` aplicable (los scripts tocados corren con Vitest, ya incluidos). Back sin cambios.
+
+## Calibración y pruebas en CI (coordinador, 2026-12-03)
+
+Ejecutadas en `origin` con ramas descartables creadas con `git commit-tree` (sin pasar por el hook; no hizo falta `--no-verify`) y **borradas al terminar** (`git ls-remote --heads origin 'prueba/*'` vacío).
+
+| Caso | Run | Resultado |
+|---|---|---|
+| Paso 0, calibración 1 (`fb533ba`) | 47151949480 | **Rojo**: escaneo de commits limpio (9 commits); `gitleaks dir` con 3 falsos positivos, todos marcadores de ejemplo: `back/.env.example:10` (`tu_..._aqui`, regla `password-asignado`) y dos líneas de `claudeplans/2026-12-01-sip-09-vision-backend/` (`valor_de_api_key_n8n`, `generic-api-key`) |
+| Corrección | — | En `.gitleaks.toml`, allowlist de marcadores: regex anclada `^(tu_[a-z_]+_aqui\|valor_de_[a-z0-9_]+)$` (solo minúsculas y `_`), en lugar de huellas por línea en `.gitleaksignore` (las de `dir` cambian si se mueven las líneas). En `probar-reglas.sh`: `calib-marcador-tu-aqui` y `calib-marcador-valor-de` (no detecta) y `calib-no-marcador` (detecta) |
+| Paso 0, calibración 2 (`64bab10`) | 47160486862 | **Verde**; `probar-reglas.sh` sin fallas; aviso de configuración modificada |
+| A-13 | 47162671961 | **Rojo**; `azure-storage-account-key`, log con `REDACTED` |
+| A-14 (agrega y borra, un push) | 47162670598 | **Rojo**; lo detecta el escaneo de commits aunque el árbol quede limpio |
+| A-15 (mismo caso, rama nueva) | 47162670842 | **Rojo** |
+| A-17 (un carácter del SHA-256) | 47162670967 | **Rojo**: `sha256sum: ... FAILED` antes de extraer el binario |
+| A-18 (marcador de excepción en línea) | 47162672176 | **Rojo**; `--ignore-gitleaks-allow` ignora el marcador (`password-asignado`, `REDACTED`) |
+| A-19 (comentario en `.gitleaksignore`) | 47162671464 | **Verde** con el aviso de configuración modificada |
+
+Pendientes: **A-16** (`workflow_dispatch` sobre `develop`; requiere el workflow en `develop` y `gh`, que no está instalado) y **A-20** (hook local; requiere gitleaks instalado por David). Observación: el log de un hallazgo en commits muestra autor y correo del commit (ya públicos en el historial); no es fuga nueva.
