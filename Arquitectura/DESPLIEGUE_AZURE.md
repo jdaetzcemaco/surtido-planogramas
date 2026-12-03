@@ -186,7 +186,7 @@ reinicia la app y no requiere redeploy.
 
 | Variable | Notas |
 |---|---|
-| `NODE_ENV` | **Obligatoria**, sin valor por defecto, valor exacto en minúsculas: `production` en prod, `development` en dev (`test` solo para las pruebas automáticas). Ausente o inválida (`prod`, `Production`, con espacios) la API entra en modo degradado: toda `/api/v1/*` responde 503 y `/pruebas` no se monta (prerrequisito: confirmar el valor en App Settings de DEV y PROD antes de publicar). Con `development` los errores 500 devuelven `details` con el mensaje interno; nunca usar ese valor en prod. El `.env` local necesita `NODE_ENV=development`. |
+| `NODE_ENV` | **Obligatoria**, sin valor por defecto, valor exacto en minúsculas: `production` en prod, `development` en dev (`test` solo para las pruebas automáticas). Ausente o inválida (`prod`, `Production`, con espacios) la API entra en modo degradado: toda `/api/v1/*` responde 503 y `/pruebas` no se monta (prerrequisito: confirmar el valor en App Settings de DEV y PROD antes de publicar). Ya no cambia las respuestas de error: ningún 5xx devuelve `details` en ningún ambiente (H4, plan `2026-12-02-hardening-back`); `development` solo habilita `/pruebas` junto con `PRUEBAS_HABILITADAS`, por eso nunca se usa en prod. El `.env` local necesita `NODE_ENV=development`. |
 | `PORT` | La asigna Azure; no configurarla. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SCHEMA`, `DB_ENCRYPT`, `DB_TRUST_SERVER_CERTIFICATE` | SQL Server del ambiente. |
 | `CORS_ORIGIN` | URL del Static Web App del mismo ambiente. |
@@ -198,6 +198,10 @@ reinicia la app y no requiere redeploy.
 | `N8N_VISION_WEBHOOK_URL`, `N8N_API_KEY`, `N8N_AUTH_HEADER_NAME` | Extractor visual (`POST /agente-extractor/vision`): URL https del webhook de n8n (sensible), secreto del Header Auth y nombre del header (`SIP`). **Desplegar el back con estas variables antes o junto con el front**: sin ellas el extractor responde 503. Estado: **DEV configurado (2026-12-01)**; PROD pendiente. Futuro: Key Vault (DT-86). |
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_ADJUNTOS` | Adjuntos en Azure Blob. La connection string debe incluir `AccountKey`: con ella el backend firma las URLs SAS de subida y descarga de adjuntos. |
 | `PRUEBAS_HABILITADAS` | `true` solo en DEV: monta `/pruebas/fixtures` y `/pruebas/limpieza` y habilita el encabezado `X-Corrida-Prueba` para la colección Postman. Se monta solo con `PRUEBAS_HABILITADAS=true` y `NODE_ENV` `development` o `test` (lista permitida) y sin variables obligatorias inválidas. En prod no se define. Si aparece el log `[pruebas] rutas de soporte montadas` en PROD, es una alarma: quitar la variable. Requiere la migración 020 (tabla `DatoPrueba`), que se aplica al publicar junto con la 019. |
+
+### `trust proxy` (H7)
+
+El API usa `app.set('trust proxy', 1)` porque el navegador llama directo a `*.azurewebsites.net` y solo está delante el front end de App Service. Si se pone Front Door, Application Gateway, APIM o un backend enlazado de la SWA delante, hay que subir ese número en `back/src/infrastructure/http/app.js` antes de publicar: con un valor menor la IP del cliente sería la del proxy y con `true` se confiaría en un `X-Forwarded-For` falsificado.
 
 ### `CAO_COD_MODULO=PLANOGRAMA`: orden obligatorio (S-06)
 
@@ -273,6 +277,7 @@ identidad necesita una credencial federada por rama (`refs/heads/develop` y `ref
 - Ramas puente tipo `deploy-fork`.
 - Un workflow presente solo en `develop` o solo en `main`.
 - Publicar a prod sin que el usuario lo pida explícitamente.
+- Poner Front Door, Application Gateway, APIM o un backend enlazado de la SWA delante del API sin subir antes el número de `trust proxy` (ver la sección de configuración).
 
 ## 8. Retirado
 

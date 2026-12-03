@@ -48,8 +48,8 @@ back/
     │   │   └── caoAuthClient.js         # GET /auth/validar_token (con cache) + POST /auth/keepalive (máx. 1 por token cada 60 s)
     │   │
     │   ├── cati/
-    │   │   ├── catiClient.js            # POST /Auth/exchange + llamadas CATI con Bearer + API key
-    │   │   └── tokenManager.js          # Cachea accessToken, verifica expiración, refresca
+    │   │   ├── catiClient.js            # Llamadas CATI con Bearer + API key (timeout 10 s por defecto)
+    │   │   └── tokenManager.js          # POST /Auth/exchange (timeout 5 s); cachea el accessToken por token CAO
     │   │
     │   └── repositories/               # Implementaciones concretas (SQL Server vía Knex)
     │       ├── planograma.repository.js
@@ -139,6 +139,21 @@ HTTP Request
 | `application/` | `domain/` | `infrastructure/db/`, Knex directamente |
 | `infrastructure/` | `domain/` (contratos), `config/` | `application/` |
 | `config/env.js` | `dotenv` | Nada del proyecto |
+
+## Errores y servicios externos
+
+- **Forma de error**: `{ error: { code, message, details? } }`. Los 5xx son siempre `{ error: { code, message } }`, sin `details`,
+  en cualquier ambiente. Solo `SERVICE_UNAVAILABLE`, `GATEWAY_TIMEOUT` y `EXPORTACION_EN_CURSO` exponen su `message`; cualquier otro 5xx
+  responde 500 `INTERNAL_ERROR` «Error interno del servidor». Un código 5xx nuevo con mensaje visible debe sumarse a
+  `CODIGOS_5XX_PUBLICOS` en `middlewares/errorHandler.js`. Los 4xx conservan sus `details`.
+- **Clientes externos** (CAO, CATI, OpenAI, Blob, n8n): el error se crea con `new Error(mensajeFijo, { cause })`; nunca se pone la causa en
+  `details` ni se interpola status, ruta, host o el mensaje de la causa en el mensaje público. CAO y CATI llevan
+  `AbortSignal.timeout` y la misma señal cubre la lectura del cuerpo; OpenAI usa el timeout del SDK y Blob aún no tiene timeout propio (DT-113). En CAO y CATI un fallo de lectura o de parseo es 503 con una causa sin el texto del `SyntaxError` (trae fragmentos del cuerpo); `openaiClient` pasa su `SyntaxError` como `cause` (solo al log). Un 401/403 de un servicio externo hacia el backend es 503, no 401.
+- **Logs**: solo `console.*` con el error (el `cause` sale por `util.inspect`); nunca `JSON.stringify(err.cause)`, ni headers, body,
+  query, `originalUrl`, tokens o `env.*`.
+- **`trust proxy = 1`**: (a) si se usa `req.ip`, normalizarlo quitando el `:puerto` de IPv4 (App Service lo envía en
+  `X-Forwarded-For`); (b) no armar URLs absolutas ni decisiones de seguridad con `req.hostname`, `req.protocol` o `req.secure`.
+- **Limitadores**: siempre `crearLimiterPorUsuario` (clave `numeroEmpleado`), montados después de `autenticacion`; ninguno usa la IP.
 
 ## Convenciones de nomenclatura
 

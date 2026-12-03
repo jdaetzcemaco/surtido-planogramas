@@ -22,14 +22,14 @@ aquí en la etapa de cierre.
 | DT-06 | Cobertura de pruebas mínima: sin pruebas del resto de entidades, casos de uso ni integración HTTP/BD | Media | back · front | 2026-10-12 · configuración de `/desarrollo` | Abierta |
 | DT-07 | `adjuntos` (13) y `agente-extractor` (salvo `/vision`, que ya tiene Postman; faltan `mensaje`, `imagen`, `facings` y `pdf-planograma`) sin carpeta de pruebas Postman | Media | back | 2026-10-12 · `CLAUDE.md` | Abierta |
 | DT-08 | Estado de migraciones de PROD sin verificar | Alta | BD | 2026-10-12 · `CLAUDE.md` | Resuelta (2026-10-16: PROD verificado y en `017_indices_consolidado.js`, aplicada con `npm run migrate:prod`) |
-| DT-09 | El workflow de API PROD instala devDependencies y usa `actions/setup-node@v3` (DEV usa `--omit=dev` y v4) | Baja | CI | 2026-10-12 · configuración de `/desarrollo` | Abierta |
+| DT-09 | El workflow de API PROD instala devDependencies y usa `actions/setup-node@v3` (DEV usa `--omit=dev` y v4) | Baja | CI | 2026-10-12 · configuración de `/desarrollo` | Absorbida por DT-121 (H9) |
 | DT-10 | Sin filtro por tienda del usuario en los endpoints I | Alta | back · front | 2026-10-12 · plan `2026-10-12-permisos-cao` | Parcial (SIP-05/06/07: filtro por tienda implementado; se cierra con PROD en `bloquear`) |
 | DT-11 | Acciones con la regla transitoria A sin permiso propio en CAO | Media | back · front | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
 | DT-12 | Evidencias de cualquier tienda: lectura, carga y borrado por el usuario de tienda | Media | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Parcial (filtro por tienda en SIP-05/07; queda el borrado físico sin auditoría) |
 | DT-13 | Nombre provisional del perfil de tienda (`TIENDA-EST`) | Baja | back · docs | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
 | DT-14 | La revocación de permisos tarda hasta 2 min (caché de CAO) | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta (aceptada) |
-| DT-15 | `fetch` a CAO sin timeout y `details` del 503 con `causa.message` | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
-| DT-16 | `express.json` (8 MB / 12 MB de `/vision` / 21 MB) corre antes de la autenticación | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Abierta |
+| DT-15 | `fetch` a CAO sin timeout y `details` del 503 con `causa.message` | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Resuelta (2026-12-03, plan `2026-12-02-hardening-back`) |
+| DT-16 | `express.json` (8 MB / 12 MB de `/vision` / 21 MB) corre antes de la autenticación | Baja | back | 2026-10-12 · plan `2026-10-12-permisos-cao` | Absorbida por DT-122 (H10) |
 | DT-17 | Las consultas de lectura que fallan (403, 500) se muestran como lista vacía sin mensaje | Media | front | 2026-10-15 · revisión en navegador de `2026-10-12-permisos-cao` | Abierta |
 | DT-18 | A 1024 px de ancho el `AppTopbar` del analista desborda y aparece scroll horizontal | Baja | front | 2026-10-15 · revisión en navegador de `2026-10-12-permisos-cao` | Abierta |
 | DT-19 | Postman sin sub-carpeta de 403 con `TOKEN_CAO_TIENDA` | Baja | back · pruebas | 2026-10-15 · plan `2026-10-12-permisos-cao` (T15) | Abierta |
@@ -60,7 +60,7 @@ aquí en la etapa de cierre.
 | DT-44 | "Una versión por planograma por tienda" solo la garantiza el dominio, no la BD | Baja | back · BD | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
 | DT-45 | El consolidado recalcula toda la base en cada request (sin caché); medir p95 en PROD (objetivo < 2 s) | Baja | back | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
 | DT-46 | `validarConJoi` fuerza `stripUnknown: true`: los parámetros desconocidos se descartan en silencio en los módulos 16 y 17 | Media | back | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
-| DT-47 | Limitadores por IP sin `trust proxy`: en App Service `vozLimiter` agrupa a todos los usuarios bajo la IP del proxy | Media | back | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
+| DT-47 | Limitadores por IP sin `trust proxy`: en App Service `vozLimiter` agrupa a todos los usuarios bajo la IP del proxy | Media | back | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Resuelta (2026-12-03, plan `2026-12-02-hardening-back`) |
 | DT-48 | Exportación del consolidado síncrona en el event loop (mitigada con tope y semáforo de 1) | Baja | back | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
 | DT-49 | `ui/Modal` sin Escape, foco inicial, trampa de foco ni devolución del foco al disparador | Media | front | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
 | DT-50 | Colores literales en modales y filtros compartidos (`Modal.css`, `SeleccionMultipleModal.css`, `BotonSeleccionMultiple.css`, `SeleccionVersionesModal.css`, `ProductosVersiones.css`, `ProductosFiltros.css`), `constants/tiendas.ts` y `ESTADO_VERSION_IMPLEMENTACION_META` | Baja | front | 2026-10-15 · plan `2026-10-15-consolidado-tiendas` | Abierta |
@@ -97,7 +97,7 @@ aquí en la etapa de cierre.
 | DT-81 | Limitadores del agente extractor en memoria del proceso: con varias instancias de App Service el cupo es por instancia | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-82 | Sin tope de solicitudes simultáneas por usuario en `/agente-extractor/vision` | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-83 | Sin cancelación encadenada en `/vision`: si el usuario cierra el modal, el back sigue esperando a n8n y Anthropic cobra | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
-| DT-84 | Timeouts de CAO/CATI sin `AbortSignal.timeout` uniforme (resto de H5; `catiClient` solo lo aplica con `timeoutMs`) | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
+| DT-84 | Timeouts de CAO/CATI sin `AbortSignal.timeout` uniforme (resto de H5; `catiClient` solo lo aplica con `timeoutMs`) | Baja | back | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Resuelta (2026-12-03, plan `2026-12-02-hardening-back`) |
 | DT-85 | `ENDPOINTS.md` y `Contratos/` no documentan `mensaje`, `imagen`, `facings` ni `pdf-planograma` de `agente-extractor` | Baja | docs | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-86 | `N8N_API_KEY` (y demás secretos del back) en App Settings en texto; mover a Azure Key Vault con referencias `@Microsoft.KeyVault(...)` | Baja | infra | 2026-12-01 · plan `2026-12-01-sip-09-vision-backend` | Abierta |
 | DT-87 | Conteo de `AccesoFueraDeTienda` aproximado: el delta en memoria se pierde al reiniciar, escalar o vaciar el caché | Baja | back | 2026-12-02 · plan `2026-12-01-sip-05-06-07-filtro-tienda` | Abierta |
@@ -118,6 +118,17 @@ aquí en la etapa de cierre.
 | DT-102 | `migrar:dev-a-prod` copia a PROD los datos de prueba de DEV | Baja | scripts | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
 | DT-103 | La limpieza puede borrar un producto de prueba curado por un usuario real (C18) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
 | DT-104 | `asegurarExistencia` verifica y luego inserta; dos requests concurrentes con el mismo SKU nuevo → 500 (preexistente) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
+| DT-105 | `tokenManager.obtenerAccessToken` no deduplica el exchange en vuelo: con caché fría, las 3 búsquedas de catálogo en paralelo hacen 3 exchanges por usuario | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-111 | Sin limitador antes de `autenticacion`: cada JWT inválido distinto genera una llamada a `validar_token` de CAO (solo se cachean los válidos); con `trust proxy = 1` ya es viable un limitador por IP previo (normalizando `ip:puerto`) | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-112 | `evidencias.controller.js:64` hace `stream.pipe(res)` sin escuchar `'error'` del stream de Blob: un corte de Azure a mitad de la descarga lanza una excepción no capturada y tumba el proceso. Usar `stream.pipeline` y registrar el error | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-113 | Azure Blob sin timeout por intento (`retryOptions.tryTimeoutInMs`): subida o descarga de evidencias pueden colgarse hasta el corte de 230 s de App Service | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-114 | `mapearUsuario` completa `numeroEmpleado` y `nombre` con claims del JWT sin verificar cuando el 200 de CAO no trae `user`/`username`; exigir `user` cuando se confirme que siempre viene | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-115 | H3b — Token de sesión en cookie `HttpOnly` en vez de almacenamiento del navegador. Espera dominio propio bajo cemaco.com o backend enlazado de la SWA (plan Standard). Al migrar, el logout limpia la cookie y los cachés del back (SIP-02) | Media | front · back · infra | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-121 | H9 — CI/CD: OIDC separado por ambiente, `environment: produccion` con aprobación, acciones fijadas a SHA y `npm ci --omit=dev` en PROD (absorbe DT-09) | Media | CI | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-122 | H10 — Cuerpos grandes antes de autenticar: `express.json` (8/12/21 MB) parsea antes de `autenticacion` (absorbe DT-16; distinto de DT-111) | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-123 | H11 — SAS de subida: solo permiso `c` (crear), vigencia corta y revisión de los primeros bytes del archivo subido | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-124 | H12 — Concurrencia de cambios de estado de versión y archivar piloto sin reasignar sus tiendas (relacionada con DT-20 y DT-98) | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-125 | H13 — Tope de SKUs en `importar-layout` y validación de `..` en los valores que se envían a CATI | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 
 ## Detalle
 
@@ -203,7 +214,8 @@ Actualizar cuando el usuario confirme.
 ### DT-14 — Revocación de permisos con retraso
 TTL de 2 min del caché por token en `caoAuthClient`; el keepalive no refresca permisos. Aceptado.
 
-### DT-15 — Timeout de `fetch` a CAO
+### DT-15 — Timeout de `fetch` a CAO (Resuelta 2026-12-03)
+Resuelta con el plan `2026-12-02-hardening-back`: timeouts con `AbortSignal.timeout` (5 s) y la causa en `cause`, no en `details`. Texto original:
 `caoAuthClient.js`: expone nombres de host internos en `details` del 503 y un CAO colgado deja
 colgado el request. Preexistente.
 
@@ -347,7 +359,8 @@ y, si supera 2 s, agregar una caché de la base de ~60 s.
 consolidado usa `validarQueryEstricta` (sin `stripUnknown`); los módulos 16 y 17 siguen con el comportamiento laxo.
 Migrarlos a la validación estricta (cuidar que el front no mande parámetros de más).
 
-### DT-47 — Limitadores por IP detrás del proxy
+### DT-47 — Limitadores por IP detrás del proxy (Resuelta 2026-12-03)
+Resuelta con el plan `2026-12-02-hardening-back`: `trust proxy = 1` y `vozLimiter` por usuario. Texto original:
 `vozLimiter` (`middlewares/rateLimit.js`) usa la IP y la app no configura `trust proxy`: en App Service todos los
 usuarios comparten la IP del proxy y el cupo. Los limitadores del consolidado ya son por `numeroEmpleado`
 (`crearLimiterPorUsuario`); usar lo mismo en `/voz`.
@@ -398,8 +411,7 @@ otro nombre quedaría duplicado. La 017 ya se aplicó en PROD (2026-10-16); ante
 
 ### DT-55 — Fallo compartido en la deduplicación de CATI
 `catiClient.listarSkusPorJerarquia` comparte la promesa en vuelo por clave: si la primera llamada en frío falla
-(timeout de 30 s), todas las que esperaban la misma clave reciben el mismo `503`. Aceptado: el token es de servicio
-(`tokenManager`), no se mezclan identidades.
+(timeout de 30 s), todas las que esperaban la misma clave reciben el mismo `503`. Aceptado. El token de CATI es por usuario (exchange del JWT de CAO): la promesa en vuelo comparte el resultado obtenido con el token del primer usuario. El catálogo no depende del usuario, así que no hay fuga de datos, pero un 401/403 de CATI para ese usuario se propaga como 503 a los demás que esperaban la misma clave.
 
 ### DT-56 — Orden de capas del consolidado sin prueba
 `test/http/consolidadoRutas.test.js` solo comprueba que listar y exportar tengan 3 capas (`length`); si el limitador
@@ -536,6 +548,20 @@ con chips. Replicarlo en `ProductosVersiones` cuando se use `filtrosExtra`.
 - **DT-81**: `rateLimit.js` guarda los contadores en memoria; con escalado a varias instancias el cupo es por instancia.
 - **DT-82**: los modales deshabilitan el botón mientras analizan y el limitador de 10 cada 5 min acota el costo; no hay tope de simultáneas por usuario.
 - **DT-83**: al cerrar el modal no se cancela la llamada a n8n; el análisis ya pagado se pierde.
-- **DT-84**: `caoAuthClient` y `catiClient` no aplican un timeout uniforme (parte restante de H5).
+- **DT-84**: `caoAuthClient` y `catiClient` no aplican un timeout uniforme (parte restante de H5). Resuelta (2026-12-03, plan `2026-12-02-hardening-back`): `AbortSignal.timeout` en CAO (5 s), exchange (5 s) y `solicitar` de CATI (10 s por defecto).
 - **DT-85**: documentar en `ENDPOINTS.md` y `Contratos/22_agente_extractor/` los otros endpoints del agente extractor.
 - **DT-86**: decisión de David (2026-12-01): las variables de n8n se cargaron como App Settings en DEV; luego se pasarán a Key Vault (referencias desde App Settings, identidad administrada del App Service). Lo coordina infraestructura.
+
+### DT-105, DT-111 a DT-115 y DT-121 a DT-125 — Hardening back (H4/H5/H7) y backlog de la auditoría
+Origen: plan `2026-12-02-hardening-back`. H3b y H9–H13 vienen de `DECISIONES-FASE9.md` §«Hardening aprobado (2026-11-30)» (auditoría en `00-SEGURIDAD`). DT-116 a DT-120 están reservadas para `seg/hardening-front-ci`.
+- **DT-105**: deduplicar el exchange en vuelo por token CAO en `tokenManager.obtenerAccessToken`.
+- **DT-111**: limitador por IP (normalizando `ip:puerto`) antes de `autenticacion`; distinto de DT-122.
+- **DT-112**: `stream.pipeline(stream, res, cb)` en `evidencias.controller.js` y registrar el error del stream.
+- **DT-113**: `retryOptions.tryTimeoutInMs` en `BlobServiceClient`.
+- **DT-114**: exigir `user` en la respuesta de CAO (un JSON válido sin `user` aún toma la identidad del token).
+- **DT-115 (H3b)**: cookie `HttpOnly` para el token; depende de dominio propio o backend enlazado de la SWA.
+- **DT-121 (H9)**: endurecer el CI/CD (OIDC por ambiente, aprobación de PROD, acciones fijadas a SHA, `--omit=dev` en PROD). Absorbe DT-09.
+- **DT-122 (H10)**: autenticar antes de parsear cuerpos grandes. Absorbe DT-16.
+- **DT-123 (H11)**: SAS de subida con solo `c`, vigencia corta y revisión de los primeros bytes.
+- **DT-124 (H12)**: transacción/revalidación en cambios de estado de versión y reasignar tiendas al archivar un piloto (ver DT-20 y DT-98).
+- **DT-125 (H13)**: tope de SKUs en `importar-layout` y rechazo de `..` en valores enviados a CATI.

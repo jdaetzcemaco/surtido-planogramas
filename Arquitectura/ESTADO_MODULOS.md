@@ -20,6 +20,7 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
     En esa vista el filtro por jerarquía se resuelve en vivo contra CATI (lista de SKUs del nivel
     cruzada con la tabla local), nunca con columnas locales — ver
     `Arquitectura/Contratos/08_catalogo/GET_productos_listar.md`.
+    Timeouts de CATI: 10 s por defecto en `solicitar` (jerarquía), 5 s en búsqueda, producto, stock y ficha, 30 s en SKUs por jerarquía, 10 s en stock en lote y 5 s en el exchange de token. Todo fallo → 503 «CATI no está disponible en este momento»; la causa solo va al log.
 - **Implementado end-to-end: `asignaciones` (15, vista Estructura `/estructura`)**. Matriz planograma ×
   tienda con la regla "una tienda monta una sola versión por planograma" (publicada o piloto) y
   auditoría por edición (`EdicionAsignacion`/`AsignacionAuditoria`, migración 010). Las operaciones
@@ -188,7 +189,7 @@ El orden de desarrollo sigue `Arquitectura/ENDPOINTS.md` y las carpetas de
   matrices en `Arquitectura/SEGURIDAD_PERMISOS.md`.
   - Vive en `domain/compartido/permisos.js` (códigos y reglas puras) y
     `infrastructure/http/middlewares/autorizacion.js` (`requiereAnalista` = A, `requiereImplementador`
-    = I, `requierePermiso(...)`). La respuesta de CAO se normaliza y congela en `caoAuthClient.js`.
+    = I, `requierePermiso(...)`). La respuesta de CAO se normaliza y congela en `caoAuthClient.js`. `validar_token` y keepalive con timeout de 5 s; un 200 con cuerpo no JSON es 503.
   - **Proteger una ruta nueva**: `router.use(requiereAnalista)` como primera línea del
     `*.routes.js` (o guard por ruta si mezcla reglas), más `requierePermiso(...)` si hay un permiso
     propio, y una fila en `back/test/http/matrizPermisos.test.js`. `back/test/http/rutasProtegidas.test.js`
