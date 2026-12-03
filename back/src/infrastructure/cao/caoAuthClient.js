@@ -19,6 +19,8 @@ const TTL_VALIDACION_MS = 2 * 60 * 1000;
 const cache = new Map(); // jwt → { usuario, expiraEn }
 
 const INTERVALO_KEEPALIVE_MS = 60 * 1000;
+const TIMEOUT_CAO_MS = 5000; // validar_token y keepalive; la misma señal cubre la lectura del cuerpo
+const MENSAJE_CAO_NO_DISPONIBLE = 'No se pudo validar la sesión: CAO no está disponible';
 const ultimoKeepAlive = new Map(); // jwt → timestamp del último keepalive enviado
 
 function errorNoAutenticado(mensaje) {
@@ -28,11 +30,11 @@ function errorNoAutenticado(mensaje) {
   return err;
 }
 
-function errorServicioNoDisponible(mensaje, causa) {
-  const err = new Error(mensaje);
+// La causa va en `cause` (solo al log); nunca en `details` ni en el mensaje público.
+function errorServicioNoDisponible(causa) {
+  const err = new Error(MENSAJE_CAO_NO_DISPONIBLE, { cause: causa });
   err.status = 503;
   err.code   = 'SERVICE_UNAVAILABLE';
-  if (causa) err.details = causa.message;
   return err;
 }
 
@@ -92,30 +94,41 @@ function respuestaIndicaInvalido(cuerpo) {
 }
 
 async function consultarCao(token) {
-  const url = `${env.cao.baseUrl}/auth/validar_token?cod_modulo=${encodeURIComponent(env.cao.codModulo)}`;
+  const url    = `${env.cao.baseUrl}/auth/validar_token?cod_modulo=${encodeURIComponent(env.cao.codModulo)}`;
+  const signal = AbortSignal.timeout(TIMEOUT_CAO_MS);
 
+  // Falla cerrada: timeout, corte o cuerpo ilegible es 503, nunca 401 (el front cerraría la sesión)
+  // ni una autenticación con los claims sin verificar del JWT.
   let response;
   try {
-    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
   } catch (err) {
-    throw errorServicioNoDisponible('No se pudo conectar con CAO para validar la sesión', err);
+    throw errorServicioNoDisponible(err);
   }
 
   // CAO responde 401 si el token falta/no es válido y 500 si viene malformado (observado);
   // ambos se tratan como sesión inválida. 502/503/504 sí son caída del servicio.
   if ([502, 503, 504].includes(response.status)) {
-    throw errorServicioNoDisponible(`CAO respondió con status ${response.status}`);
+    throw errorServicioNoDisponible(new Error(`CAO status ${response.status}`));
   }
   if (!response.ok) {
     throw errorNoAutenticado('Sesión inválida o sin acceso al módulo');
   }
 
-  const texto  = await response.text();
+  let texto;
+  try {
+    texto = await response.text();
+  } catch (err) {
+    throw errorServicioNoDisponible(new Error(`cuerpo ilegible (${err.name})`));
+  }
   let cuerpo;
   try {
-    cuerpo = texto ? JSON.parse(texto) : {};
-  } catch {
-    cuerpo = { mensaje: texto };
+    cuerpo = JSON.parse(texto);
+  } catch (err) {
+    throw errorServicioNoDisponible(new Error(`cuerpo ilegible (${err.name})`));
+  }
+  if (cuerpo === null || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) {
+    throw errorServicioNoDisponible(new Error('cuerpo de CAO no es un objeto'));
   }
 
   if (respuestaIndicaInvalido(cuerpo)) {
@@ -175,6 +188,7 @@ async function mantenerSesionActiva(token) {
     const response = await fetch(`${env.cao.baseUrl}/auth/keepalive`, {
       method:  'POST',
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal:  AbortSignal.timeout(TIMEOUT_CAO_MS),
     });
 
     if (response.status === 401) {
@@ -188,9 +202,10 @@ async function mantenerSesionActiva(token) {
     }
   } catch (err) {
     ultimoKeepAlive.delete(token);
-    console.warn('[caoAuthClient] No se pudo enviar el keepalive a CAO:', err.message);
+    // Un timeout no es un 401: no se toca `cache`. Solo name/message, nunca el token.
+    console.warn('[caoAuthClient] No se pudo enviar el keepalive a CAO:', err?.name, err?.message, err?.cause?.code);
   }
 }
 
-// mapearUsuario se exporta solo para pruebas.
-module.exports = { validarToken, mantenerSesionActiva, mapearUsuario };
+// mapearUsuario y TIMEOUT_CAO_MS se exportan solo para pruebas.
+module.exports = { validarToken, mantenerSesionActiva, mapearUsuario, TIMEOUT_CAO_MS };

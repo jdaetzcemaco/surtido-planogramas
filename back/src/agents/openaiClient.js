@@ -17,10 +17,10 @@ function obtenerCliente() {
 }
 
 function errorServicioNoDisponible(mensaje, causa) {
-  const err = new Error(mensaje);
+  // La causa va en `cause` (solo al log); nunca en `details` ni en el mensaje público.
+  const err = causa ? new Error(mensaje, { cause: causa }) : new Error(mensaje);
   err.status = 503;
   err.code = 'SERVICE_UNAVAILABLE';
-  if (causa) err.details = causa.message;
   return err;
 }
 
@@ -175,7 +175,10 @@ async function completarConArchivo({ instrucciones, texto, archivoBase64, nombre
   }
 
   const mensaje = respuesta.choices?.[0]?.message;
-  if (mensaje?.refusal) throw errorServicioNoDisponible(`OpenAI rechazó analizar el archivo: ${mensaje.refusal}`);
+  if (mensaje?.refusal) throw errorServicioNoDisponible(
+    'OpenAI no pudo analizar el archivo',
+    new Error(String(mensaje.refusal)), // el texto del modelo va solo al log
+  );
   if (!mensaje?.content) throw errorServicioNoDisponible('OpenAI no devolvió ninguna respuesta');
 
   try {

@@ -1,26 +1,10 @@
 /**
  * rateLimit.js
- * Limitadores de peticiones por IP (voz) y por usuario (consolidado, productos por planograma y agente extractor). Responden con la forma estándar { error: { code, message } }.
+ * Limitadores de peticiones por usuario (`req.usuario.numeroEmpleado`): voz, consolidado, productos por
+ * planograma y agente extractor. Ninguno usa la IP. Responden con la forma estándar { error: { code, message } }.
  */
 
 const { rateLimit } = require('express-rate-limit');
-
-function crearLimiter({ windowMs, limit }) {
-  return rateLimit({
-    windowMs,
-    limit,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    handler: (req, res) => {
-      res.status(429).json({
-        error: {
-          code:    'RATE_LIMITED',
-          message: 'Demasiadas solicitudes, intenta de nuevo en unos segundos',
-        },
-      });
-    },
-  });
-}
 
 /**
  * Limitador por usuario autenticado (`req.usuario.numeroEmpleado`). Montarlo DESPUÉS de la
@@ -45,7 +29,10 @@ function crearLimiterPorUsuario({ windowMs, limit, mensaje }) {
 
 // Limiter propio de /voz: el dictado segmentado hace ~1 request cada 2.75s y cada llamada consume
 // créditos de OpenAI. Aparte de cualquier otro limiter para no bloquear el resto de la API.
-const vozLimiter = crearLimiter({ windowMs: 60 * 1000, limit: 30 });
+// Por usuario (H7): detrás del proxy la IP era la misma para todos y el cupo se compartía entre ellos.
+const vozLimiter = crearLimiterPorUsuario({
+  windowMs: 60 * 1000, limit: 30, mensaje: 'Demasiadas solicitudes, intenta de nuevo en unos segundos',
+});
 
 // Consolidado Tiendas (módulo 21): la descarga genera un .xlsx síncrono (5/min por usuario); el
 // listado recalcula la base en cada request (60/min por usuario).

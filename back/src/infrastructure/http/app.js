@@ -15,6 +15,10 @@ const { crearServicioNoDisponible } = require('./middlewares/servicioNoDisponibl
 
 const app = express();
 
+// H7: App Service tiene un solo proxy delante. Número, nunca `true` (confiaría en XFF falsificado).
+// Si se agrega Front Door, Application Gateway o APIM, subir el número de saltos.
+app.set('trust proxy', 1);
+
 // ─── Seguridad ────────────────────────────────────────────────────────────────
 app.use(helmet());
 

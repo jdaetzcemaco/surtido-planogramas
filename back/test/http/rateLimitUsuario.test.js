@@ -7,11 +7,12 @@ const assert                  = require('node:assert/strict');
 const express                 = require('express');
 
 const {
-  exportacionLimiter, consolidadoLimiter, exportacionPorVersionLimiter, productosPorVersionLimiter,
+  exportacionLimiter, consolidadoLimiter, exportacionPorVersionLimiter, productosPorVersionLimiter, vozLimiter,
 } = require('../../src/infrastructure/http/middlewares/rateLimit');
 
 function crearApp() {
   const app = express();
+  app.set('trust proxy', 1); // como app.js: falsificar X-Forwarded-For no debe evadir el cupo (H7)
   app.use((req, _res, next) => { req.usuario = { numeroEmpleado: req.get('x-empleado') }; next(); });
   app.get('/exportar', exportacionLimiter, (_req, res) => res.json({ ok: true }));
   // Misma disposición que consolidado.routes: validación antes del limitador.
@@ -19,6 +20,7 @@ function crearApp() {
   app.get('/invalida', rechazaX, exportacionLimiter, (_req, res) => res.json({ ok: true }));
   // Comparte el limitador de exportación (clave por usuario) con un handler lento.
   app.get('/lenta', exportacionLimiter, (_req, res) => setTimeout(() => res.json({ ok: true }), 300));
+  app.get('/voz', vozLimiter, (_req, res) => res.json({ ok: true }));
   app.get('/listar', consolidadoLimiter, (_req, res) => res.json({ ok: true }));
   app.get('/por-version/exportar', exportacionPorVersionLimiter, (_req, res) => res.json({ ok: true }));
   app.get('/por-version/listar', productosPorVersionLimiter, (_req, res) => res.json({ ok: true }));
@@ -39,6 +41,18 @@ describe('limitadores por usuario', () => {
     assert.equal(cuerpo.error.code, 'RATE_LIMITED');
     assert.match(cuerpo.error.message, /descargas/);
     assert.equal((await pedir('/exportar', 'B')).status, 200);
+  });
+
+  it('A-17 voz: 30/min por usuario; falsificar X-Forwarded-For no evade el cupo', async () => {
+    for (let i = 0; i < 30; i += 1) assert.equal((await pedir('/voz', 'V1')).status, 200);
+    const treintaiuna = await pedir('/voz', 'V1');
+    assert.equal(treintaiuna.status, 429);
+    assert.equal((await treintaiuna.json()).error.code, 'RATE_LIMITED');
+    assert.equal((await pedir('/voz', 'V2')).status, 200);
+    for (let i = 0; i < 5; i += 1) {
+      const res = await fetch(`${base()}/voz`, { headers: { 'x-empleado': 'V1', 'x-forwarded-for': `10.0.0.${i}` } });
+      assert.equal(res.status, 429);
+    }
   });
 
   it('listado: la 61.ª del mismo usuario → 429', async () => {

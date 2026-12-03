@@ -12,13 +12,16 @@ const tokenManager = require('./tokenManager');
 
 const CACHE_TTL_MS        = 30 * 60 * 1000;
 const CACHE_TTL_BUSQUEDA_MS = 5 * 60 * 1000;
+const TIMEOUT_CATI_POR_DEFECTO_MS = 10_000; // toda llamada sin `timeoutMs` explícito
+const MENSAJE_CATI_NO_DISPONIBLE  = 'CATI no está disponible en este momento';
 const cache        = new Map(); // clave → { valor, expiraEn }
 
-function errorServicioNoDisponible(mensaje, { causa, catiStatus } = {}) {
-  const err = new Error(mensaje);
+// La causa va en `cause` (solo al log); nunca en `details` ni en el mensaje público.
+// `catiStatus` es una propiedad interna (la lee obtenerProducto); el errorHandler no la serializa.
+function errorServicioNoDisponible({ causa, catiStatus } = {}) {
+  const err = new Error(MENSAJE_CATI_NO_DISPONIBLE, causa ? { cause: causa } : undefined);
   err.status = 503;
   err.code   = 'SERVICE_UNAVAILABLE';
-  if (causa) err.details = causa.message;
   if (catiStatus !== undefined) err.catiStatus = catiStatus;
   return err;
 }
@@ -39,7 +42,8 @@ function mapJerarquia(item) {
 
 /**
  * Request autenticado contra CATI (Bearer del usuario + x-api-key). Retorna `null` si CATI
- * responde 404, y lanza 503 para cualquier otro error o si no responde dentro de `timeoutMs`.
+ * responde 404, y lanza 503 para cualquier otro error (incluidos 401/403) o si no responde
+ * dentro de `timeoutMs` (entero positivo; cualquier otro valor usa los 10 s por defecto, no existe "sin timeout"). El timeout cubre también la lectura del cuerpo.
  * @param {'GET'|'POST'} metodo
  * @param {string} path
  * @param {{ params?: Record<string, string>, body?: any, timeoutMs?: number }} [opciones]
@@ -50,9 +54,6 @@ async function solicitar(metodo, path, { params = {}, body, timeoutMs } = {}) {
   const query = new URLSearchParams(params).toString();
   const url   = `${env.cati.baseUrl}${path}${query ? `?${query}` : ''}`;
 
-  const controller = timeoutMs ? new AbortController() : undefined;
-  const timeout     = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
-
   const headers = {
     Authorization: `Bearer ${token}`,
     'x-api-key':   env.cati.apiKey,
@@ -61,26 +62,34 @@ async function solicitar(metodo, path, { params = {}, body, timeoutMs } = {}) {
 
   let response;
   try {
+    // Dentro del try: nada de aquí puede escapar como 500.
+    const signal = AbortSignal.timeout(
+      Number.isInteger(timeoutMs) && timeoutMs > 0 ? timeoutMs : TIMEOUT_CATI_POR_DEFECTO_MS,
+    );
     response = await fetch(url, {
       method: metodo,
       headers,
       ...(body !== undefined && { body: JSON.stringify(body) }),
-      signal: controller?.signal,
+      signal,
     });
   } catch (err) {
-    throw errorServicioNoDisponible('No se pudo conectar con CATI', { causa: err });
-  } finally {
-    if (timeout) clearTimeout(timeout);
+    throw errorServicioNoDisponible({ causa: err });
   }
 
   if (response.status === 404) return null;
   if (!response.ok) {
-    throw errorServicioNoDisponible(`CATI respondió con status ${response.status} en ${path}`, {
+    throw errorServicioNoDisponible({
+      causa:      new Error(`CATI status ${response.status} en ${path}`),
       catiStatus: response.status,
     });
   }
 
-  return response.json();
+  try {
+    return await response.json();
+  } catch (err) {
+    // El SyntaxError trae un fragmento del cuerpo: la causa no lo incluye.
+    throw errorServicioNoDisponible({ causa: new Error(`cuerpo ilegible (${err.name}) en ${path}`) });
+  }
 }
 
 /**
@@ -602,16 +611,17 @@ async function obtenerStockSapBulk(skus, { timeoutMs = TIMEOUT_STOCK_BULK_MS } =
   const pendientes = [...new Set(unicos.map((sku) => stockEnCurso.get(sku)).filter(Boolean))];
   const resultados = await Promise.allSettled(pendientes);
   const fallo      = resultados.find((r) => r.status === 'rejected')?.reason;
-  if (fallo) console.warn('[catiClient] Falló una consulta de stock en lote a CATI:', fallo.message);
+  // El error completo (con su `cause`): es la única huella del motivo, porque el modo degradado lo traga.
+  if (fallo) console.warn('[catiClient] Falló una consulta de stock en lote a CATI:', fallo);
 
   const ahora     = Date.now();
   const entradas  = unicos.map((sku) => cacheStock.get(sku));
   const faltantes = entradas.filter((e) => !e || ahora - e.obtenidoEn >= CACHE_MAX_STALE_STOCK_MS).length;
   if (faltantes > 0) {
-    throw errorServicioNoDisponible(
-      fallo?.message ?? `Sin inventario de CATI para ${faltantes} SKUs`,
-      { catiStatus: fallo?.catiStatus },
-    );
+    throw errorServicioNoDisponible({
+      causa:      fallo ?? new Error(`Sin inventario de CATI para ${faltantes} SKUs`),
+      catiStatus: fallo?.catiStatus,
+    });
   }
 
   const masAntiguo = Math.min(...entradas.map((e) => e.obtenidoEn));
@@ -702,4 +712,5 @@ module.exports = {
   obtenerStockSap,
   obtenerStockSapBulk,
   obtenerFichaTecnica,
+  TIMEOUT_CATI_POR_DEFECTO_MS, // solo para pruebas
 };

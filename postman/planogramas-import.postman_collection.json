@@ -15233,7 +15233,8 @@
                       "pm.test('Status 503', () => pm.response.to.have.status(503));",
                       "pm.test('Code SERVICE_UNAVAILABLE', () => {",
                       "  pm.expect(pm.response.json().error.code).to.eql('SERVICE_UNAVAILABLE');",
-                      "});"
+                      "});",
+                      "pm.test('503 sin details y con mensaje fijo', () => { const e = pm.response.json().error; pm.expect(e.code).to.eql('SERVICE_UNAVAILABLE'); pm.expect(e).to.not.have.property('details'); pm.expect(e.message).to.eql('CATI no está disponible en este momento'); });"
                     ]
                   }
                 }
@@ -20898,7 +20899,7 @@
                       "pm.test('Status 200 o 503', () => pm.expect([200, 503]).to.include(pm.response.code));",
                       "const body = pm.response.json();",
                       "if (pm.response.code === 200) { pm.test('total === data.length con la jerarquía aplicada', () => { pm.expect(body.total).to.eql(body.data.length); pm.expect(body.versiones.length).to.eql(1); pm.expect(body.versiones[0].totalProductos).to.eql(1); }); }",
-                      "else { pm.test('503 sin datos parciales', () => { pm.expect(body.error).to.be.an('object'); pm.expect(body).to.not.have.property('data'); }); }"
+                      "else { pm.test('503 sin datos parciales', () => { pm.expect(body.error).to.be.an('object'); pm.expect(body.error).to.not.have.property('details'); pm.expect(body).to.not.have.property('data'); }); }"
                     ]
                   }
                 }
@@ -20946,7 +20947,7 @@
                       "pm.test('Status 200 o 503', () => pm.expect([200, 503]).to.include(pm.response.code));",
                       "const body = pm.response.json();",
                       "if (pm.response.code === 200) { pm.test('total === data.length', () => pm.expect(body.total).to.eql(body.data.length)); }",
-                      "else { pm.test('503 sin datos parciales', () => pm.expect(body).to.not.have.property('data')); }"
+                      "else { pm.test('503 sin datos parciales ni details', () => { pm.expect(body).to.not.have.property('data'); pm.expect(body.error).to.not.have.property('details'); }); }"
                     ]
                   }
                 }
@@ -21597,7 +21598,7 @@
                     "exec": [
                       "pm.test('Status 200 o 503', () => pm.expect([200, 503]).to.include(pm.response.code));",
                       "if (pm.response.code === 200) { pm.test('Content-Type de .xlsx', () => pm.expect(pm.response.headers.get('Content-Type')).to.eql('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')); }",
-                      "else { pm.test('503 en JSON, sin archivo', () => { pm.expect(pm.response.headers.get('Content-Disposition')).to.eql(null); pm.expect(pm.response.json().error).to.be.an('object'); }); }"
+                      "else { pm.test('503 en JSON, sin archivo', () => { pm.expect(pm.response.headers.get('Content-Disposition')).to.eql(null); pm.expect(pm.response.json().error).to.be.an('object'); pm.expect(pm.response.json().error).to.not.have.property('details'); }); }"
                     ]
                   }
                 }

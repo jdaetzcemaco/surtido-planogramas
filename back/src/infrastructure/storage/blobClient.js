@@ -12,10 +12,10 @@ const { BlobServiceClient, BlobSASPermissions } = require('@azure/storage-blob')
 const env = require('../../config/env');
 
 function errorServicioNoDisponible(mensaje, causa) {
-  const err = new Error(mensaje);
+  // La causa va en `cause` (solo al log); nunca en `details` ni en el mensaje público.
+  const err = causa ? new Error(mensaje, { cause: causa }) : new Error(mensaje);
   err.status = 503;
   err.code   = 'SERVICE_UNAVAILABLE';
-  if (causa) err.details = causa.message;
   return err;
 }
 

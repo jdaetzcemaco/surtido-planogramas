@@ -1,7 +1,7 @@
 /**
  * voz.routes.js
  * Rutas del modo voz del chat (voz→texto y texto→voz) y su conexión al controller.
- * TODO(auth): proteger con el middleware de autenticación cuando exista — consumen créditos de OpenAI.
+ * Protegidas en routes/index.js (autenticacion + requiereAnalista); el limitador es por usuario y debe ir después.
  */
 
 const { Router } = require('express');

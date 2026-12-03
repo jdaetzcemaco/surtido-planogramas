@@ -25,7 +25,7 @@ async function obtenerInventarioTienda(codigoTienda, skus) {
   try {
     stock = await catiClient.obtenerStockSapBulk(skus);
   } catch (err) {
-    console.warn('[inventarioTienda] Inventario CATI no disponible, se responde en modo degradado:', err.message);
+    console.warn('[inventarioTienda] Inventario CATI no disponible, se responde en modo degradado:', err);
     throw err;
   }
 
