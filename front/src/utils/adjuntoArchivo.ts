@@ -55,6 +55,8 @@ export async function abrirAdjunto(adjunto: Adjunto, forzarDescarga = false): Pr
       enlace.click();
       enlace.remove();
     } else if (ventana) {
+      // La pestaña del SAS no debe poder controlar a la app (tabnabbing).
+      ventana.opener = null;
       ventana.location.href = url;
     } else {
       window.open(url, '_blank', 'noopener');

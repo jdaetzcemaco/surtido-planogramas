@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { sesionService } from '../../services/sesion.service';
+import { tomarTokenDeLaUrl } from '../../utils/tokenDeAcceso';
 import { ApiError } from '../../services/httpClient';
 import { PantallaAcceso } from '../Acceso/PantallaAcceso';
 import { SesionRequerida } from '../SesionRequerida/SesionRequerida';
@@ -25,14 +26,12 @@ export function Autenticacion() {
     if (procesado.current) return;
     procesado.current = true;
 
-    const token = params.get('token');
+    // Se quita el token de la URL (historial/referrer) antes de validarlo.
+    const token = tomarTokenDeLaUrl(params, window.history);
     if (!token) {
       setError('No se recibió un token de acceso.');
       return;
     }
-
-    // Se quita el token de la URL (historial/referrer) antes de validarlo.
-    window.history.replaceState(null, '', '/auth');
 
     iniciarSesion(token)
       .then(() => navigate(sesionService.consumirRutaDestino() ?? RUTA_INICIO, { replace: true }))

@@ -1,0 +1,3 @@
+# Huellas de falsos positivos aceptados de gitleaks (una por línea, formato de gitleaks).
+# Cada huella lleva encima un comentario:  # motivo · AAAA-MM-DD · quién
+# Cambiar este archivo o .gitleaks.toml emite un aviso en CI. Ver Arquitectura/DESPLIEGUE_AZURE.md.

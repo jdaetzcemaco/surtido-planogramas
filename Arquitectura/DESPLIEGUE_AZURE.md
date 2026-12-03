@@ -44,6 +44,16 @@ git remote add fork https://github.com/DavidAVentura/Planogramas.git
 Las ramas locales `develop` y `main` siguen a `origin` (`git branch -vv`). No se crea ninguna
 rama local que siga al fork. La antigua rama `deploy-fork` ya se eliminó y no se debe recrear.
 
+Además, cada clon (David, Nohemi) instala **gitleaks** (versión igual o mayor a `GITLEAKS_VERSION` de
+`.github/actions/gitleaks/action.yml`; `winget install Gitleaks.Gitleaks` o el zip oficial de
+<https://github.com/gitleaks/gitleaks/releases>) y activa el hook de pre-commit versionado:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+El hook **bloquea** el commit si gitleaks falta, es más viejo que el de CI o encuentra un secreto.
+
 ## 3. Publicar a DEV
 
 Solo cuando el usuario lo pida.
@@ -173,6 +183,10 @@ Puntos de restauración (UTC): `db-planogramas` ____ · `OTB` ____
   - `develop_planogramas-front-dev.yml`: push a `develop` que toque `front/**` o el propio workflow.
   - `main_planogramas-front-prod.yml`: push a `main` que toque `front/**` o el propio workflow.
   - `main_planogramas-api-prod.yml`: **cualquier** push a `main` (no tiene filtro de rutas).
+  - `secretos-gitleaks.yml`: **todo** push a cualquier rama y `workflow_dispatch`, en `origin` y en el fork
+    (solo escanea; no usa secrets ni despliega). Es el único que ve los push solo de documentación.
+- Los cuatro workflows de despliegue escanean secretos con gitleaks **antes** de construir o desplegar: un
+  rojo de gitleaks no despliega (ver "Escaneo de secretos (gitleaks)" en la sección 6).
 - Si un push no toca la carpeta de un workflow, ese workflow no se ejecuta; eso es normal.
 - Todos admiten `workflow_dispatch`: para relanzar un despliegue sin commit nuevo, usar
   "Run workflow" en la pestaña Actions del fork.
@@ -266,14 +280,73 @@ workflow** del front (`workflow_dispatch`).
 | DEV | `AZURE_STATIC_WEB_APPS_API_TOKEN_DEV` | `VITE_API_URL_DEV` |
 | PROD | `AZURE_STATIC_WEB_APPS_API_TOKEN` | `VITE_API_URL` |
 
+`VITE_API_URL*` también se escribe en la CSP de la Static Web App (ver "Cabeceras de seguridad (CSP)"):
+debe tener el formato `https://host[:puerto]/ruta`, sin comodines, espacios ni query. El workflow la valida
+antes del build y vuelve a validarla al escribir la CSP: si falta o no cumple, **el despliegue falla**.
+
 Los workflows del backend se autentican en Azure con OIDC (secrets `AZUREAPPSERVICE_*`). La
 identidad necesita una credencial federada por rama (`refs/heads/develop` y `refs/heads/main`).
+
+### Cabeceras de seguridad (CSP)
+
+La política vive en `front/public/staticwebapp.config.json` (junto con `X-Frame-Options: DENY`, HSTS
+`max-age=31536000` y las cabeceras de la ruta `/auth`). Es un solo archivo para DEV y PROD: el origen de la
+API se deja como el marcador `__ORIGEN_API__` en `connect-src`, y `front/scripts/configSwa.mjs` lo completa
+en `front/dist/staticwebapp.config.json` con el mismo `VITE_API_URL*` con el que se compiló el bundle.
+
+- **Agregar un origen** (un host nuevo de imágenes, API, etc.): editar el JSON en la directiva que
+  corresponda y correr `cd front && npm test` (el lint de `configSwa.test.mjs` rechaza comodines, esquemas
+  sin host, `'unsafe-inline'` fuera de `style-src-attr`, etc.). `connect-src` debe seguir siendo la última directiva.
+- **Hoy la CSP es `Content-Security-Policy-Report-Only`**: no bloquea, solo reporta en la consola del navegador.
+- **Paso Report-Only → bloqueante** (cambio posterior, con DEV ya publicado): recorrer en DEV login con CAO,
+  lienzo, captura con foto, adjuntos (subir, abrir, descargar), dictado y lectura en voz e importar Excel, con
+  la consola abierta y **sin violaciones de CSP**. Entonces renombrar la clave a `Content-Security-Policy` en el
+  JSON (el lint y el script ya aceptan una u otra) y publicar. Si aparecen atributos `style` bloqueados, agregar
+  solo `style-src-attr 'unsafe-inline'` citando la violación.
+- **Verificar las cabeceras** tras publicar (cada una debe traer CSP, `X-Frame-Options: DENY` y HSTS; `/auth`
+  además `Referrer-Policy: no-referrer` y `Cache-Control: no-store`):
+
+```bash
+curl -sI https://<swa>/
+curl -sI "https://<swa>/auth?token=x"
+curl -sI https://<swa>/planogramas/123          # ruta de fallback
+curl -sI https://<swa>/assets/<archivo>.js
+```
+
+### Escaneo de secretos (gitleaks)
+
+- **Qué escanea**: los commits del push que no están en el historial aceptado (`SHA --not GITLEAKS_BASE_SHA`)
+  más el árbol de trabajo (`gitleaks dir .`), con `.gitleaks.toml` (reglas por defecto + contraseñas en JSON y
+  texto, claves de Storage, firmas SAS y webhooks de n8n). El historial anterior a la base queda fuera a propósito.
+  Si la base no existe o no es ancestro del commit, el paso falla.
+- **Actualizar la versión de gitleaks**: tomar el `checksums.txt` oficial del release, copiar la versión a
+  `GITLEAKS_VERSION` y el SHA-256 de `gitleaks_<ver>_linux_x64.tar.gz` a `GITLEAKS_SHA256` en
+  `.github/actions/gitleaks/action.yml`, en un commit propio.
+- **Adelantar `GITLEAKS_BASE_SHA`**: solo a un commit de `develop` publicado en `origin` y en el fork y ancestro
+  de todas las ramas vivas, después de correr la calibración (clon limpio: `gitleaks dir .` y
+  `gitleaks git --log-opts="HEAD --not <base nueva>"` en verde). Commit propio, visible en el diff.
+- **Falsos positivos**: se aceptan con su huella en `.gitleaksignore`, con la línea anterior
+  `# motivo · AAAA-MM-DD · quién`. No se excluyen rutas. Copiar la huella **exacta** que imprime cada escaneo:
+  `gitleaks git` (commits) la da como `commit:archivo:regla:línea` y `gitleaks dir` (árbol) y el pre-commit como
+  `archivo:regla:línea`, así que un falso positivo en un archivo modificado dentro del rango puede pedir **dos**
+  líneas. La huella de `dir` incluye el número de línea: si se insertan líneas arriba en ese archivo hay que
+  regenerarla. Siempre que sea razonable, es mejor corregir el archivo (p. ej. un marcador `<…>`) que aceptar la huella.
+  Un cambio a `.gitleaks.toml`, `.gitleaksignore`, la acción `.github/actions/gitleaks/` o los workflows emite
+  un `::warning::` en el CI.
+- **Limitación conocida**: el escaneo de commits (`gitleaks git`) no ve el diff de los commits de merge (solo el
+  de sus padres); un secreto metido al resolver un conflicto y borrado después lo cubre únicamente
+  `gitleaks dir .` mientras siga en el árbol (DT-126).
+- **El marcador de excepción en línea (`gitleaks:allow`) no sirve**: todas las invocaciones usan
+  `--ignore-gitleaks-allow` y el CI rechaza líneas nuevas que lo contengan (fuera de `*.md`).
+- **Si el hallazgo es real**: 1) **rotar el secreto primero** (Azure, CAO, OpenAI, n8n según el caso);
+  2) no reescribir la historia en el fork (sección 7); 3) solo después decidir si se acepta una huella.
 
 ## 7. Lo que nunca se hace
 
 - `git push --force` al fork o a `origin`.
 - Commits, merges o ediciones directas en el fork (incluida la edición de workflows desde la web
   de GitHub).
+- `git commit --no-verify`, salvo emergencia documentada (el CI de gitleaks lo detecta después).
 - Ramas puente tipo `deploy-fork`.
 - Un workflow presente solo en `develop` o solo en `main`.
 - Publicar a prod sin que el usuario lo pida explícitamente.

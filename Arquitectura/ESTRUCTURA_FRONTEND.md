@@ -35,6 +35,8 @@ front/
 ├── index.html
 ├── vite.config.ts
 ├── package.json
+├── scripts/
+│   └── configSwa.mjs                  # CSP de la SWA: valida VITE_API_URL y completa el origen en dist/
 ├── src/
 │   ├── main.tsx                       # Entry point: monta <App /> + router + providers globales
 │   ├── App.tsx                        # Layout raíz (AppTopbar, <Outlet />) — hoy es el demo de Vite, falta reemplazar
@@ -355,6 +357,8 @@ anterior de este documento, que ya daba Vitest por elegido). Al introducir tests
 `hooks/` y `utils/` (lógica pura: cálculo de capacidad, facings↔ancho, validaciones bloqueantes)
 antes que componentes visuales. Vitest + React Testing Library son la opción obvia por integrar bien
 con Vite, pero no está confirmado — decidir antes de escribir el primer test, no asumirlo.
+
+Las pruebas de `scripts/*.test.mjs` (p. ej. la validación y el lint de la CSP de `configSwa.mjs`) también corren con Vitest (`npm test`).
 
 ## Lint y formato
 

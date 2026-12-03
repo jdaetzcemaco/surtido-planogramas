@@ -4,6 +4,7 @@
 # Requiere:
 #   - Secret   AZURE_STATIC_WEB_APPS_API_TOKEN_DEV  (token de despliegue del Static Web App de DEV)
 #   - Variable VITE_API_URL_DEV                      (ej. https://planogramas-api-dev-....azurewebsites.net/api/v1)
+#     También alimenta la CSP de la Static Web App: debe ser https://<host>/... sin comodines ni query.
 
 name: Build and deploy front to Azure Static Web Apps - DEV
 
@@ -26,6 +27,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Escaneo de secretos (gitleaks)
+        uses: ./.github/actions/gitleaks
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -33,6 +40,12 @@ jobs:
           node-version: '24.x'
           cache: npm
           cache-dependency-path: front/package-lock.json
+
+      - name: Validar VITE_API_URL
+        working-directory: front
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL_DEV }}
+        run: node scripts/configSwa.mjs validar
 
       - name: npm ci, pruebas y build
         working-directory: front
@@ -42,6 +55,12 @@ jobs:
           npm ci
           npm test
           npm run build
+
+      - name: Origen de la API en la CSP de la Static Web App
+        working-directory: front
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL_DEV }}
+        run: node scripts/configSwa.mjs aplicar
 
       - name: Deploy a Static Web App
         uses: Azure/static-web-apps-deploy@v1

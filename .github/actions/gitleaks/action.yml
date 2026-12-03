@@ -1,0 +1,30 @@
+# Acción compuesta local: escaneo de secretos con el binario oficial de gitleaks fijado a versión.
+# No usa gitleaks-action (pide licencia en organizaciones) ni ningún `uses:` de terceros.
+#
+# Actualizar la versión: tomar el checksums.txt oficial del release, copiar el SHA-256 de
+# gitleaks_<ver>_linux_x64.tar.gz a GITLEAKS_SHA256 y la versión a GITLEAKS_VERSION, en un commit propio.
+# Adelantar la base del escaneo (GITLEAKS_BASE_SHA): solo según Arquitectura/DESPLIEGUE_AZURE.md,
+# sección "Escaneo de secretos (gitleaks)". El pre-commit lee GITLEAKS_VERSION de este archivo.
+name: Escaneo de secretos (gitleaks)
+description: Escanea los commits nuevos (desde la base fijada) y el árbol de trabajo; falla si hay un secreto.
+
+inputs:
+  probar-reglas:
+    description: "'true' para correr además la prueba de reglas de .gitleaks.toml"
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Escanear con gitleaks
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/escanear.sh"
+      env:
+        GITLEAKS_VERSION: "8.30.1"
+        GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        GITLEAKS_BASE_SHA: "0b7ce83d4287972c28ddc11be03db3599120be06"
+        SHA_ACTUAL: ${{ github.sha }}
+        SHA_ANTERIOR: ${{ github.event.before }}
+        PUSH_FORZADO: ${{ github.event.forced }}
+        PROBAR_REGLAS: ${{ inputs.probar-reglas }}

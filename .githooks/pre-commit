@@ -1,0 +1,55 @@
+#!/bin/sh
+# Pre-commit: escanea con gitleaks lo que se va a commitear. Falla cerrado: si gitleaks falta, es más
+# viejo que el de CI, falta .gitleaks.toml o gitleaks devuelve cualquier error, el commit se bloquea.
+# Activar una vez por clon:  git config core.hooksPath .githooks
+RAIZ=$(git rev-parse --show-toplevel) || exit 1
+cd "$RAIZ" || exit 1
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  {
+    echo "COMMIT BLOQUEADO: gitleaks no está instalado."
+    echo "Instalar con:  winget install Gitleaks.Gitleaks"
+    echo "o bajar el zip oficial de https://github.com/gitleaks/gitleaks/releases (versión igual o mayor a la de CI)."
+    echo "Después abrir una terminal nueva y repetir el commit."
+  } >&2
+  exit 1
+fi
+
+# La versión mínima es la fijada en CI (una sola fuente de verdad).
+MINIMA=$(sed -n 's/^[[:space:]]*GITLEAKS_VERSION:[[:space:]]*"\([0-9][0-9.]*\)".*$/\1/p' .github/actions/gitleaks/action.yml | head -n 1)
+if [ -z "$MINIMA" ]; then
+  echo "COMMIT BLOQUEADO: no se pudo leer GITLEAKS_VERSION de .github/actions/gitleaks/action.yml." >&2
+  exit 1
+fi
+LOCAL=$(gitleaks version 2>/dev/null | head -n 1 | sed 's/^v//')
+MENOR=$(awk -v a="$LOCAL" -v b="$MINIMA" 'BEGIN {
+  n = split(a, x, "."); m = split(b, y, ".")
+  if (n < m) n = m
+  for (i = 1; i <= n; i++) {
+    if ((x[i] + 0) < (y[i] + 0)) { print 1; exit }
+    if ((x[i] + 0) > (y[i] + 0)) { print 0; exit }
+  }
+  print 0
+}')
+if [ -z "$LOCAL" ] || [ "$MENOR" != "0" ]; then
+  echo "COMMIT BLOQUEADO: la versión de gitleaks instalada (${LOCAL:-desconocida}) es menor a la mínima ($MINIMA). Actualizarla." >&2
+  exit 1
+fi
+
+if [ ! -f .gitleaks.toml ]; then
+  echo "COMMIT BLOQUEADO: no se encontró .gitleaks.toml en la raíz del repositorio." >&2
+  exit 1
+fi
+
+if ! gitleaks git --pre-commit --staged --redact --no-banner --ignore-gitleaks-allow --config .gitleaks.toml .; then
+  {
+    echo ""
+    echo "COMMIT BLOQUEADO: gitleaks encontró un posible secreto (o falló al escanear)."
+    echo "- Quitar el secreto del archivo y del stage (git restore --staged <archivo>)."
+    echo "- Si el valor salió de tu equipo o ya estuvo en otro commit, rotarlo: se considera expuesto."
+    echo "- Si es un falso positivo, agregar su huella a .gitleaksignore con la línea anterior"
+    echo "  '# motivo · AAAA-MM-DD · quién'."
+    echo "- git commit --no-verify solo en una emergencia documentada; el CI lo detectará después."
+  } >&2
+  exit 1
+fi

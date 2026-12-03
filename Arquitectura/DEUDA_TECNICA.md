@@ -119,16 +119,25 @@ aquí en la etapa de cierre.
 | DT-103 | La limpieza puede borrar un producto de prueba curado por un usuario real (C18) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
 | DT-104 | `asegurarExistencia` verifica y luego inserta; dos requests concurrentes con el mismo SKU nuevo → 500 (preexistente) | Baja | back | 2026-12-02 · plan `2026-12-02-sip-13-datos-prueba` | Abierta |
 | DT-105 | `tokenManager.obtenerAccessToken` no deduplica el exchange en vuelo: con caché fría, las 3 búsquedas de catálogo en paralelo hacen 3 exchanges por usuario | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-106 | CSP en Report-Only sin colector (`report-to`): las violaciones solo se ven en consola; pasar a bloqueante es un paso manual pendiente | Media | front · despliegue | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
+| DT-107 | El pre-commit es opcional por clon (`core.hooksPath`); un clon sin activarlo empuja secretos a `origin` y el CI los ve tarde | Media | repo · CI | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
+| DT-108 | `VITE_CAO_PORTAL_URL` no se configura en los workflows (decisión 2026-12-02): el botón para volver a CAO no aparece en DEV/PROD; revisar si el enlace al portal se necesita y, si sí, configurarla | Baja | front · despliegue | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
+| DT-110 | La CSP depende de hosts de terceros (Stibo vía CATI, OpenAI, Google Fonts): un cambio de CDN rompe imágenes/voz con la CSP bloqueante; autohospedar las fuentes | Baja | front | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
 | DT-111 | Sin limitador antes de `autenticacion`: cada JWT inválido distinto genera una llamada a `validar_token` de CAO (solo se cachean los válidos); con `trust proxy = 1` ya es viable un limitador por IP previo (normalizando `ip:puerto`) | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-112 | `evidencias.controller.js:64` hace `stream.pipe(res)` sin escuchar `'error'` del stream de Blob: un corte de Azure a mitad de la descarga lanza una excepción no capturada y tumba el proceso. Usar `stream.pipeline` y registrar el error | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-113 | Azure Blob sin timeout por intento (`retryOptions.tryTimeoutInMs`): subida o descarga de evidencias pueden colgarse hasta el corte de 230 s de App Service | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-114 | `mapearUsuario` completa `numeroEmpleado` y `nombre` con claims del JWT sin verificar cuando el 200 de CAO no trae `user`/`username`; exigir `user` cuando se confirme que siempre viene | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-115 | H3b — Token de sesión en cookie `HttpOnly` en vez de almacenamiento del navegador. Espera dominio propio bajo cemaco.com o backend enlazado de la SWA (plan Standard). Al migrar, el logout limpia la cookie y los cachés del back (SIP-02) | Media | front · back · infra | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-116 | Sin `Permissions-Policy` (solo se necesita `microphone=(self)`); no tiene modo Report-Only: probar en móvil con `<input capture>` antes de aplicarla | Baja | front | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
+| DT-117 | `.gitleaks.toml`/`.gitleaksignore` se leen del mismo commit escaneado: quien empuja puede debilitarlos en el mismo push (solo hay aviso); sin CODEOWNERS ni rama protegida en el fork personal; lo mismo vale para la acción `.github/actions/gitleaks/` y los workflows (el aviso ya los cubre, no los bloquea); resolver con H9 | Media | CI | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
+| DT-118 | La base del escaneo (`GITLEAKS_BASE_SHA`) deja fuera el historial previo con la URL de n8n (no reescrito por decisión de David); si se rota o retira el webhook, documentarlo y considerar adelantar la base o escanear todo con huella | Baja | CI | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
+| DT-119 | El JWT de CAO sigue en `localStorage` y la CSP es Report-Only: hasta pasar a bloqueante, un XSS lo lee sin barrera; encadenar DT-106 con H3b | Media | front | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
 | DT-121 | H9 — CI/CD: OIDC separado por ambiente, `environment: produccion` con aprobación, acciones fijadas a SHA y `npm ci --omit=dev` en PROD (absorbe DT-09) | Media | CI | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-122 | H10 — Cuerpos grandes antes de autenticar: `express.json` (8/12/21 MB) parsea antes de `autenticacion` (absorbe DT-16; distinto de DT-111) | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-123 | H11 — SAS de subida: solo permiso `c` (crear), vigencia corta y revisión de los primeros bytes del archivo subido | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-124 | H12 — Concurrencia de cambios de estado de versión y archivar piloto sin reasignar sus tiendas (relacionada con DT-20 y DT-98) | Media | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
 | DT-125 | H13 — Tope de SKUs en `importar-layout` y validación de `..` en los valores que se envían a CATI | Baja | back | 2026-12-02 · plan `2026-12-02-hardening-back` | Abierta |
+| DT-126 | `gitleaks git` y el rechazo del marcador no escanean el diff propio de los commits de merge (`merge --no-ff`): un secreto introducido al resolver un conflicto y borrado en un commit posterior del mismo push solo lo vería `gitleaks dir .` si siguiera en el árbol; probar `--log-opts="-m ..."` en la calibración | Baja | CI | 2026-12-02 · plan `2026-12-02-hardening-front-ci` | Abierta |
 
 ## Detalle
 
@@ -565,3 +574,18 @@ Origen: plan `2026-12-02-hardening-back`. H3b y H9–H13 vienen de `DECISIONES-F
 - **DT-123 (H11)**: SAS de subida con solo `c`, vigencia corta y revisión de los primeros bytes.
 - **DT-124 (H12)**: transacción/revalidación en cambios de estado de versión y reasignar tiendas al archivar un piloto (ver DT-20 y DT-98).
 - **DT-125 (H13)**: tope de SKUs en `importar-layout` y rechazo de `..` en valores enviados a CATI.
+
+### DT-106 a DT-110, DT-116 a DT-119 y DT-126 — Hardening front y CI (H2, H3a, H8)
+
+Origen: plan `2026-12-02-hardening-front-ci`. **DT-109 no se asignó**: el `window.opener = null` de
+`abrirAdjunto` (C-09) se resolvió en el mismo plan.
+
+- **DT-106**: agregar `report-to`/colector a la CSP y, tras recorrer DEV sin violaciones, renombrar la clave a `Content-Security-Policy` (paso documentado en `DESPLIEGUE_AZURE.md`).
+- **DT-107**: el hook solo vive si cada clon corre `git config core.hooksPath .githooks`; el CI (`secretos-gitleaks.yml`) es la red de seguridad.
+- **DT-108**: `VITE_CAO_PORTAL_URL` no se configura; decidir si el enlace al portal de CAO hace falta.
+- **DT-110**: autohospedar las fuentes de Google; el resto de hosts (Stibo vía CATI, OpenAI) depende de terceros.
+- **DT-116**: `Permissions-Policy: microphone=(self)` y `camera`, `geolocation`, `payment`, `usb` en `()`, tras probar la captura en móvil.
+- **DT-117**: la configuración de gitleaks viaja en el mismo commit que se escanea; resolverlo con CODEOWNERS/rama protegida en el repo de organización (H9).
+- **DT-118**: el historial anterior a `GITLEAKS_BASE_SHA` (URL de n8n) no se escanea; documentarlo si se rota el webhook.
+- **DT-119**: encadenar el paso a CSP bloqueante (DT-106) con la cookie `HttpOnly` (DT-115).
+- **DT-126**: `gitleaks git` y el rechazo del marcador no ven el diff propio de los merges; evaluar `--log-opts="-m ..."` en la calibración (el rechazo del marcador ya usa `--diff-merges=first-parent`).

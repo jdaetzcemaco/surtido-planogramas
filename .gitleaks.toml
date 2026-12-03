@@ -1,0 +1,70 @@
+# Configuración de gitleaks: reglas por defecto + reglas propias del proyecto.
+# Se usa igual en el pre-commit (.githooks/pre-commit) y en CI (.github/actions/gitleaks).
+# Falsos positivos: se aceptan por huella en .gitleaksignore (con comentario motivo · fecha · quién),
+# no por ruta. Documentación: Arquitectura/DESPLIEGUE_AZURE.md, sección "Escaneo de secretos".
+title = "Surtido Planogramas"
+
+[extend]
+useDefault = true
+
+# Rutas excluidas: solo el lockfile y la salida del build.
+[[allowlists]]
+description = "Lockfile y salida de build"
+paths = [
+  '''package-lock\.json$''',
+  '''^(front/)?dist/''',
+]
+
+# Marcadores de posición, evaluados sobre el secreto y anclados (sin ancla, "maxxxi2024" pasaría).
+[[allowlists]]
+description = "Marcadores de posición"
+regexTarget = "secret"
+regexes = [
+  '''(?i)^(<[^>]*>|\{\{[^}]*\}\}|\$\{[^}]*\}|\*{3,}|changeme|x{3,})$''',
+  # Marcadores en español de los .env.example y la documentación (solo minúsculas y "_"):
+  # "tu_password_aqui", "valor_de_api_key_n8n". Calibración en CI 2026-12-03.
+  '''^(tu_[a-z_]+_aqui|valor_de_[a-z0-9_]+)$''',
+]
+
+[[rules]]
+id = "password-en-json"
+description = "Contraseña en un par clave/valor de JSON"
+regex = '''(?i)"[a-z0-9_]*(password|passwd|pwd|contrase(ñ|n)a)[a-z0-9_]*"\s*:\s*"([^"]{4,})"'''
+secretGroup = 3
+keywords = ["password", "passwd", "pwd", "contrase"]
+
+[[rules]]
+id = "contrasena-texto"
+description = "Contraseña escrita en texto (Contraseña: valor)"
+regex = '''(?i)contrase(ñ|n)a\s*[:=]\s*["']?([^\s"'<>{}]{4,})'''
+secretGroup = 2
+entropy = 2.5
+keywords = ["contrase"]
+
+[[rules]]
+id = "password-asignado"
+description = "Password=valor (también DB_PASSWORD=valor) en cadenas de conexión, dotenv o asignaciones"
+regex = '''(?i)(password|passwd|pwd)[a-z0-9_]*\s*=\s*["']?([^;'"\s]{4,})'''
+secretGroup = 2
+entropy = 2.5
+keywords = ["password", "passwd", "pwd"]
+
+[[rules]]
+id = "azure-storage-account-key"
+description = "Clave de cuenta de Azure Storage"
+regex = '''AccountKey=([A-Za-z0-9+/]{86}==)'''
+secretGroup = 1
+keywords = ["accountkey"]
+
+[[rules]]
+id = "azure-sas-firma"
+description = "Firma de un SAS de Azure Storage"
+regex = '''[?&]sig=([A-Za-z0-9%+/]{30,}(=|%3D){0,2})'''
+secretGroup = 1
+keywords = ["sig="]
+
+[[rules]]
+id = "n8n-webhook"
+description = "URL de webhook de n8n"
+regex = '''https://[a-z0-9-]+\.app\.n8n\.cloud/webhook/[^\s"'<>]+'''
+keywords = ["n8n.cloud"]

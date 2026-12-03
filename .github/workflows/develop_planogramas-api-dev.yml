@@ -23,6 +23,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Escaneo de secretos (gitleaks)
+        uses: ./.github/actions/gitleaks
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

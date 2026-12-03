@@ -24,10 +24,13 @@ Artifact de diseño para prototipado: https://claude.ai/artifact/Fts1Mb1NXDCGQnb
 cd back  && npm install && npm run dev      # API en http://localhost:3000/api/v1 (nodemon)
 cd front && npm install && npm run dev      # Vite
 cd back  && npm test                        # pruebas node:test (back/test/**)
-cd front && npm test                        # pruebas Vitest (front/src/**/*.test.ts)
+cd front && npm test                        # pruebas Vitest (front/src/**/*.test.ts y front/scripts/*.test.mjs)
 cd front && npx tsc -b && npm run lint      # tipos + oxlint + stylelint
 cd back  && npm run migrate:status          # estado de migraciones (el .env local apunta a DEV)
+git config core.hooksPath .githooks   # una vez por clon: pre-commit con gitleaks (requiere gitleaks instalado)
 ```
+
+Nunca usar `git commit --no-verify`; si el hook bloquea, resolver el hallazgo.
 
 Las versiones de dependencias están fijadas exactas (`.npmrc` con `save-exact=true`) para que local
 y el CD de Azure usen lo mismo. Instalar paquetes nuevos con `npm install <paquete>` (queda exacto) y
