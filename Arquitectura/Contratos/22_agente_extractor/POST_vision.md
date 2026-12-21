@@ -43,7 +43,13 @@ Nombres en inglés (frontera con n8n). Clave desconocida en cualquier nivel → 
 | `catalog[].specs` | string ≤ 2000, opcional (Visión catálogo) |
 | `catalog[].imagen_url` | string ≤ 1000 que empiece con `http://` o `https://`, opcional (JC V2). El back no la descarga |
 
-## Response 200
+## Response 202 (trabajo asíncrono, H3b)
+
+Desde H3b la ruta no espera a n8n: responde `202 { "trabajoId": "<uuid>", "estado": "en_curso" }` y el resultado se
+consulta con `GET /agente-extractor/trabajos/:id` (ver `GET_trabajo.md`). Los `400` de validación y los `429` siguen
+saliendo en la respuesta del POST. El cuerpo de abajo es el `resultado` del trabajo cuando `estado` es `listo`.
+
+## Resultado del trabajo (antes Response 200)
 
 `ResultadoExtraccionVision` validado; las claves no listadas (p. ej. `raw`) se descartan.
 

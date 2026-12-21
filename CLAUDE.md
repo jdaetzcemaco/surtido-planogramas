@@ -180,8 +180,8 @@ versión, 21 consolidado de tiendas; sin Postman todavía: 13 adjuntos y agente-
 
 | Ambiente | BD | Última migración aplicada | Pendientes | Verificado |
 |----------|----|---------------------------|------------|------------|
-| DEV | `OTB` | `020_dato_prueba.js` | Ninguna | 2026-12-15 (`npm run migrate`, lote 17: `019_acceso_fuera_de_tienda.js` y `020_dato_prueba.js`; `sys.tables`: `AccesoFueraDeTienda` y `DatoPrueba` presentes) |
-| PROD | `db-planogramas` | `018_autor_nombre_evidencia_adjunto.js` | `019_acceso_fuera_de_tienda.js` y `020_dato_prueba.js` (aplicar al publicar a PROD con confirmación de David) | 2026-10-16 (`npm run migrate:prod`; luego carga de datos de DEV con `migrar:dev-a-prod`, verificada con `--verificar`) |
+| DEV | `OTB` | `020_dato_prueba.js` | `021_sesion_navegador.js` (rama `seg/h3b-cookie-sesion`; aplicar antes de publicar H3b) | 2026-12-15 (`npm run migrate`, lote 17: `019_acceso_fuera_de_tienda.js` y `020_dato_prueba.js`; `sys.tables`: `AccesoFueraDeTienda` y `DatoPrueba` presentes) |
+| PROD | `db-planogramas` | `018_autor_nombre_evidencia_adjunto.js` | `019_acceso_fuera_de_tienda.js`, `020_dato_prueba.js` y `021_sesion_navegador.js` (aplicar al publicar a PROD con confirmación de David) | 2026-10-16 (`npm run migrate:prod`; luego carga de datos de DEV con `migrar:dev-a-prod`, verificada con `--verificar`) |
 
 > **Mantener esta tabla al día.** Cada vez que se cree una migración nueva o se aplique
 > (`npm run migrate`) en un ambiente, actualizar la fila correspondiente con la última migración
