@@ -23,18 +23,13 @@ function validarBody(schema, body) {
   return value;
 }
 
-async function procesarImagen(req, res, next) {
-  try {
-    const datos = validarBody(schemaImagen, req.body);
-    const resultado = await extractorImagenNumerada.procesarImagen(
-      { imagenBase64: datos.imagen_base64, mimeType: datos.mime_type },
-      { openaiClient },
-    );
-
-    res.json(resultado);
-  } catch (err) {
-    next(err);
-  }
+// Trabajo asíncrono (H3b): valida aquí y devuelve la función que corre en segundo plano.
+function prepararImagen(req) {
+  const datos = validarBody(schemaImagen, req.body);
+  return () => extractorImagenNumerada.procesarImagen(
+    { imagenBase64: datos.imagen_base64, mimeType: datos.mime_type },
+    { openaiClient },
+  );
 }
 
-module.exports = { procesarImagen };
+module.exports = { prepararImagen };

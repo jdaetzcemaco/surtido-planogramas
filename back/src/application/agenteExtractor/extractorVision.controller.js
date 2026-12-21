@@ -8,11 +8,10 @@ const { schemaSolicitudVision } = require('./extractorVision.schemas');
 const { validarConJoi } = require('../compartido/validacion');
 const n8nVisionClient = require('../../infrastructure/n8n/n8nVisionClient');
 
-async function analizar(req, res, next) {
-  try {
-    const datos = validarConJoi(schemaSolicitudVision, req.body);
-    res.json(await n8nVisionClient.analizar(datos));
-  } catch (err) { next(err); }
+// Trabajo asíncrono (H3b): n8n puede tardar hasta 2 min, más que el corte de ~45 s del proxy de la SWA.
+function prepararAnalisis(req) {
+  const datos = validarConJoi(schemaSolicitudVision, req.body);
+  return () => n8nVisionClient.analizar(datos);
 }
 
-module.exports = { analizar };
+module.exports = { prepararAnalisis };

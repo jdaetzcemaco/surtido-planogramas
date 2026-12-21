@@ -1,7 +1,7 @@
-import { httpClient } from './httpClient';
+import { ejecutarTrabajo } from './trabajos.service';
 import type { ResultadoExtraccionImagen } from '../types/extractorImagenNumerada';
 
 export const extractorImagenNumeradaService = {
   analizar: (datos: { imagen_base64: string; mime_type: string }) =>
-    httpClient.post<ResultadoExtraccionImagen>('/agente-extractor/imagen', datos),
+    ejecutarTrabajo<ResultadoExtraccionImagen>('/agente-extractor/imagen', datos),
 };

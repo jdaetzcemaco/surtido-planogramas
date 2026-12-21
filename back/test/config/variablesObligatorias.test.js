@@ -48,3 +48,16 @@ test('leerObligatoriaExacta no lee process.env', () => {
     if (previo === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previo;
   }
 });
+
+// H3b: SESION_TRANSPORTE es opcional (defecto mixto), pero un valor escrito e inválido no cae al defecto.
+test('leerOpcionalEnumerada: ausente o vacía → defecto; válida → normalizada; inválida → null', () => {
+  const { leerOpcionalEnumerada } = require('../../src/config/variablesObligatorias');
+  const leer = (valor) => leerOpcionalEnumerada('SESION_TRANSPORTE', ['mixto', 'cookie'], 'mixto', { SESION_TRANSPORTE: valor });
+  assert.equal(leer(undefined), 'mixto');
+  assert.equal(leer(''), 'mixto');
+  assert.equal(leer('  '), 'mixto');
+  assert.equal(leer('cookie'), 'cookie');
+  assert.equal(leer(' Cookie '), 'cookie');
+  assert.equal(leer('bearer'), null);
+  assert.equal(leer('cookies'), null);
+});

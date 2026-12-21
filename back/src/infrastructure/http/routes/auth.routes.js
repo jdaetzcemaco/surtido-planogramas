@@ -9,7 +9,11 @@ const controller = require('../../../application/auth/auth.controller');
 
 const router = Router();
 
-// GET /auth/sesion — usuario de la sesión actual (lo usa el front al entrar por /auth?token=)
+// POST /auth/sesion — inicio de sesión: recibe el JWT de CAO por Bearer y responde con la cookie
+// HttpOnly de sesión (H3b). Es la única ruta que acepta Bearer con SESION_TRANSPORTE=cookie.
+router.post('/sesion', controller.iniciarSesion);
+
+// GET /auth/sesion — usuario de la sesión actual (el front lo usa al recargar la app)
 router.get('/sesion', controller.obtenerSesion);
 
 // POST /auth/keepalive — latido periódico del front para que la sesión CAO no se venza

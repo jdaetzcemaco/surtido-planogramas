@@ -42,7 +42,7 @@ export type EstadoSesion = 'verificando' | 'autenticado' | 'no_autenticado';
 interface AuthContextValue {
   estado: EstadoSesion;
   usuario: UsuarioSesion | null;
-  /** Guarda el token recibido en /auth?token= y lo valida contra el backend. */
+  /** Entrega el token recibido en /auth?token= al backend, que abre la sesión con la cookie. */
   iniciarSesion: (token: string) => Promise<void>;
   cerrarSesion: () => void;
   /** Modo activo; `null` mientras no hay usuario o si el usuario no tiene ningún modo. */
@@ -64,9 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     modoInicial(window.location.pathname, leerModoGuardado()),
   );
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
-  const [estado, setEstado] = useState<EstadoSesion>(() =>
-    sesionService.obtenerToken() ? 'verificando' : 'no_autenticado',
-  );
+  // La cookie de sesión es HttpOnly (H3b): el front no puede saber si existe sin preguntarle al
+  // backend, así que siempre arranca verificando (GET /auth/sesion; un 401 = sin sesión).
+  const [estado, setEstado] = useState<EstadoSesion>('verificando');
 
   // El interceptor invalida la sesión ante cualquier 401 del backend.
   useEffect(
@@ -79,8 +79,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  // Al cargar la app con un token ya guardado, se revalida para recuperar el usuario.
+  // Al cargar la app se borra el token que guardaban versiones anteriores y se pregunta al backend
+  // por la sesión de la cookie. En /auth no: ahí la abre iniciarSesion con el token de la URL.
   useEffect(() => {
+    sesionService.borrarTokenAnterior();
     if (estado !== 'verificando' || window.location.pathname === '/auth') return;
     authService
       .obtenerSesion()
@@ -122,20 +124,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [estado]);
 
   const iniciarSesion = useCallback(async (token: string) => {
-    sesionService.guardarToken(token);
     setEstado('verificando');
     try {
-      setUsuario(await authService.obtenerSesion());
+      // El backend valida el token con CAO y responde con la cookie HttpOnly (H3b).
+      setUsuario(await authService.iniciarSesion(token));
       setEstado('autenticado');
     } catch (err) {
-      sesionService.limpiar();
       setUsuario(null);
       setEstado('no_autenticado');
       throw err;
     }
   }, []);
 
-  // Logout: primero el backend (necesita el token), después la sesión local, aunque el backend falle.
+  // Logout: primero el backend (invalida el token y borra la cookie), después la sesión local,
+  // aunque el backend falle.
   const cerrarSesion = useCallback(() => {
     void avisarSalidaAlServidor().finally(() => sesionService.invalidar());
   }, []);
