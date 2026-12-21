@@ -1,7 +1,7 @@
-import { httpClient } from './httpClient';
+import { ejecutarTrabajo } from './trabajos.service';
 import type { MensajeAgenteExtractorInput, RespuestaAgenteExtractor } from '../types/agenteExtractor';
 
 export const agenteExtractorService = {
   enviarMensaje: (datos: MensajeAgenteExtractorInput) =>
-    httpClient.post<RespuestaAgenteExtractor>('/agente-extractor/mensaje', datos),
+    ejecutarTrabajo<RespuestaAgenteExtractor>('/agente-extractor/mensaje', datos),
 };

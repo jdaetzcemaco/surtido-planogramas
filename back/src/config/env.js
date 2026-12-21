@@ -5,7 +5,7 @@
 
 require('dotenv').config();
 
-const { leerObligatoriaEnumerada, leerObligatoriaExacta } = require('./variablesObligatorias');
+const { leerObligatoriaEnumerada, leerObligatoriaExacta, leerOpcionalEnumerada } = require('./variablesObligatorias');
 
 // Entero > 0 acotado a un máximo duro; cualquier otro valor cae al defecto.
 function leerEnteroAcotado(valor, defecto, maximo) {
@@ -26,13 +26,44 @@ const ENTORNOS = ['development', 'test', 'production'];
 const nodeEnv = leerObligatoriaExacta('NODE_ENV', ENTORNOS, process.env);
 if (!nodeEnv) variablesInvalidas.push('NODE_ENV');
 
+// SESION_TRANSPORTE (H3b, DT-115): cómo llega el JWT de CAO en cada request.
+//   mixto  → cookie HttpOnly de SIP o Authorization: Bearer (transición, Postman en DEV).
+//   cookie → solo la cookie; el Bearer solo se acepta en POST /auth/sesion (inicio de sesión).
+// Opcional con valor por defecto `mixto` para que el back se pueda desplegar antes que el front.
+// Un valor escrito pero inválido no cae al defecto: la API responde 503 (mismo mecanismo de arriba).
+const TRANSPORTES_SESION = ['mixto', 'cookie'];
+const transporteSesion = leerOpcionalEnumerada('SESION_TRANSPORTE', TRANSPORTES_SESION, 'mixto', process.env);
+if (!transporteSesion) variablesInvalidas.push('SESION_TRANSPORTE');
+
+// SESION_LLAVE (H3b): 32 bytes en base64 para cifrar el JWT de CAO guardado en SesionNavegador.
+// Opcional (sin ella: production no abre sesiones con cookie; otros ambientes usan una llave en
+// memoria), pero escrita con otro largo deja la API en 503. El valor nunca se registra.
+const llaveSesion = (process.env.SESION_LLAVE ?? '').trim();
+if (llaveSesion && Buffer.from(llaveSesion, 'base64').length !== 32) variablesInvalidas.push('SESION_LLAVE');
+
 module.exports = {
   // Filtro por tienda del usuario (SIP-05/06/07): observar = registra sin bloquear; bloquear = aplica.
   filtroTienda: { modo: modoFiltroTienda },
   variablesInvalidas: Object.freeze(variablesInvalidas),
 
+  // Sesión del navegador (H3b): cookie HttpOnly con el JWT de CAO; ver http/cookieSesion.js.
+  sesion: {
+    transporte:      transporteSesion,
+    llave:           llaveSesion,
+    // Vencimiento propio de la sesión de SIP. CAO manda: con su tope de 2 h corta antes; esto es un
+    // colchón por si CAO cambia la vigencia (decisión de David, 2026-12-17).
+    inactividadMin:  leerEnteroAcotado(process.env.SESION_INACTIVIDAD_MIN, 30, 240),
+    maximaHoras:     leerEnteroAcotado(process.env.SESION_MAXIMA_HORAS, 10, 24),
+    // Orígenes aceptados en el header Origin de peticiones con cookie (URL de la SWA). Vacío = no se
+    // revisa Origin (sigue el header X-SIP-Solicitud y SameSite=Strict).
+    origenes: (process.env.SESION_ORIGENES ?? '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean),
+  },
+
   // Servidor
   PORT:     process.env.PORT     || 3000,
+  // Proxies de confianza delante de la API (H7). 1 = solo el front end de App Service. Con el backend
+  // enlazado de la Static Web App (H3b) puede hacer falta 2: medirlo en DEV antes de subirlo. Tope 3.
+  trustProxySaltos: leerEnteroAcotado(process.env.TRUST_PROXY_SALTOS, 1, 3),
   NODE_ENV: nodeEnv,
 
   // Base de datos — SQL Server

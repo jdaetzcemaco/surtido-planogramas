@@ -14,10 +14,12 @@ backend:
 
 1. agrega el token a una lista de revocados en memoria hasta su vencimiento máximo en CAO (2 h);
 2. borra la validación de CAO cacheada y el control de keepalive de ese token;
-3. olvida el `accessToken` de CATI asociado.
+3. olvida el `accessToken` de CATI asociado;
+4. con la cookie (H3b), borra la fila de `SesionNavegador` (la cookie deja de servir en todas las instancias) y la
+   cookie `__Host-sip_sesion` del navegador (`Set-Cookie` vencida).
 
 Desde ese momento cualquier petición con ese token responde `401`, aunque CAO lo siga aceptando. El front llama a
-esta ruta al pulsar **Salir** y después borra el token local; si la llamada falla o tarda más de 3 s, la sesión local se
+esta ruta al pulsar **Salir** y después invalida la sesión local; si la llamada falla o tarda más de 3 s, la sesión local se
 cierra igual.
 
 Sin cuerpo de entrada.

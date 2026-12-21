@@ -35,9 +35,12 @@ function resolverStatus(err) {
   return 500;
 }
 
-module.exports = function errorHandler(err, req, res, next) {
-  if (res.headersSent) return next(err);
-
+/**
+ * Forma pública de un error: { status, cuerpo }. Registra los 5xx (con su causa) en el log. La usan el
+ * handler y los trabajos asíncronos (application/compartido/trabajosAsincronos.js), para que un error en
+ * segundo plano se vea igual que uno síncrono.
+ */
+function respuestaDeError(err, req) {
   const e      = (err && typeof err === 'object') ? err : new Error(String(err));
   const status = resolverStatus(e);
 
@@ -45,30 +48,46 @@ module.exports = function errorHandler(err, req, res, next) {
     // Solo status, code, método y ruta sin query; el error con su `cause` va por util.inspect.
     console.error('[errorHandler]', { status, code: e.code, metodo: req.method, ruta: `${req.baseUrl}${req.path}` }, e);
     const publico = CODIGOS_5XX_PUBLICOS.has(e.code);
-    return res.status(publico ? status : 500).json({
-      error: publico
-        ? { code: e.code, message: e.message }
-        : { code: 'INTERNAL_ERROR', message: 'Error interno del servidor' },
-    });
+    return {
+      status: publico ? status : 500,
+      cuerpo: {
+        error: publico
+          ? { code: e.code, message: e.message }
+          : { code: 'INTERNAL_ERROR', message: 'Error interno del servidor' },
+      },
+    };
   }
 
   // Errores de validación de Joi (sin status explícito)
   if (esJoi(e) && !Number.isInteger(e.status)) {
-    return res.status(400).json({
-      error: {
-        code:    'VALIDATION_ERROR',
-        message: 'Datos de entrada inválidos',
-        details: e.details?.map((d) => d.message) ?? [e.message],
+    return {
+      status: 400,
+      cuerpo: {
+        error: {
+          code:    'VALIDATION_ERROR',
+          message: 'Datos de entrada inválidos',
+          details: e.details?.map((d) => d.message) ?? [e.message],
+        },
       },
-    });
+    };
   }
 
   // 4xx: se arma campo por campo, nunca con spread del error.
-  return res.status(status).json({
-    error: {
-      code:    e.code    || 'ERROR',
-      message: e.message || 'Error inesperado',
-      ...(e.details && { details: e.details }),
+  return {
+    status,
+    cuerpo: {
+      error: {
+        code:    e.code    || 'ERROR',
+        message: e.message || 'Error inesperado',
+        ...(e.details && { details: e.details }),
+      },
     },
-  });
+  };
+}
+
+module.exports = function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+  const { status, cuerpo } = respuestaDeError(err, req);
+  return res.status(status).json(cuerpo);
 };
+module.exports.respuestaDeError = respuestaDeError;

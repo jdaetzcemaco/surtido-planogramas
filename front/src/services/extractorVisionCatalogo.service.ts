@@ -1,8 +1,8 @@
 import type { ResultadoExtraccionVision, SolicitudExtraccionVision } from '../types/extractorVisionCatalogo';
 import { recortarSolicitudVision } from '../utils/topesExtractorVision';
-import { httpClient } from './httpClient';
+import { ejecutarTrabajo } from './trabajos.service';
 
 export const extractorVisionCatalogoService = {
   analizar: (solicitud: SolicitudExtraccionVision) =>
-    httpClient.post<ResultadoExtraccionVision>('/agente-extractor/vision', recortarSolicitudVision(solicitud)),
+    ejecutarTrabajo<ResultadoExtraccionVision>('/agente-extractor/vision', recortarSolicitudVision(solicitud)),
 };

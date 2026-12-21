@@ -62,7 +62,14 @@ const visionLimiter = crearLimiterPorUsuario({
   mensaje: 'Alcanzaste el límite de análisis visuales (10 cada 5 minutos); espera unos minutos e inténtalo de nuevo',
 });
 
+// Consulta del estado de los trabajos asíncronos del extractor (H3b): el front pregunta cada ~2 s mientras
+// dura un análisis (hasta ~2 min). Cupo propio y amplio; no consume OpenAI ni n8n.
+const consultaTrabajosLimiter = crearLimiterPorUsuario({
+  windowMs: 60 * 1000, limit: 120, mensaje: 'Demasiadas consultas, intenta de nuevo en unos segundos',
+});
+
 module.exports = {
+  consultaTrabajosLimiter,
   vozLimiter, exportacionLimiter, consolidadoLimiter, exportacionPorVersionLimiter, productosPorVersionLimiter,
   agenteExtractorLimiter, visionLimiter, crearLimiterPorUsuario,
 };

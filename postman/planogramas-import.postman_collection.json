@@ -701,6 +701,87 @@
       "description": "Sesión del usuario validada contra CAO (GET {CAO_BASE_URL}/auth/validar_token). El middleware de autenticación protege toda la API salvo /health.",
       "item": [
         {
+          "name": "Iniciar sesión (POST /auth/sesion)",
+          "item": [
+            {
+              "name": "200 - Abre la sesión con TOKEN_CAO",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/auth/sesion",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "sesion"
+                  ]
+                },
+                "description": "H3b. Usa la auth heredada de la colección (Bearer {{TOKEN_CAO}}). Postman guarda la cookie en su jar; con SESION_TRANSPORTE=mixto el Bearer manda sobre la cookie, así que el resto de la colección no cambia."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Cookie __Host-sip_sesion HttpOnly, Secure, SameSite=Strict, Path=/', () => {",
+                      "  const c = pm.response.headers.all().filter((h) => h.key.toLowerCase() === 'set-cookie').map((h) => h.value).find((v) => v.startsWith('__Host-sip_sesion='));",
+                      "  pm.expect(c, 'Set-Cookie').to.be.a('string');",
+                      "  pm.expect(c).to.match(/HttpOnly/i); pm.expect(c).to.match(/Secure/i); pm.expect(c).to.match(/SameSite=Strict/i); pm.expect(c).to.match(/Path=\\//i);",
+                      "  pm.expect(c).to.not.include(pm.collectionVariables.get('TOKEN_CAO') || pm.environment.get('TOKEN_CAO') || '___');",
+                      "});",
+                      "pm.test('Mismo cuerpo que GET /auth/sesion, sin token', () => { const b = pm.response.json(); pm.expect(b.numeroEmpleado).to.be.a('string'); pm.expect(b).to.not.have.property('token'); });",
+                      "pm.test('Cache-Control: no-store', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "401 - Sin header Authorization",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/auth/sesion",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "sesion"
+                  ]
+                },
+                "description": "H3b. El inicio de sesión siempre exige Bearer, aunque el navegador traiga cookie.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 401', () => pm.response.to.have.status(401));",
+                      "pm.test('Código UNAUTHORIZED', () => pm.expect(pm.response.json().error.code).to.eql('UNAUTHORIZED'));"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            }
+          ]
+        },
+        {
           "name": "Obtener sesión (GET /auth-sesion)",
           "item": [
             {
@@ -30542,7 +30623,7 @@
               "response": []
             },
             {
-              "name": "200 - Análisis real (manual, consume créditos de Anthropic)",
+              "name": "202 - Análisis real (manual, consume créditos de Anthropic)",
               "request": {
                 "method": "POST",
                 "header": [
@@ -30591,12 +30672,96 @@
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                      "pm.test('Forma del resultado', () => {",
+                      "pm.test('Status 202 (trabajo asíncrono, H3b)', () => pm.response.to.have.status(202));",
+                      "pm.test('Trae trabajoId en curso', () => {",
                       "  const cuerpo = pm.response.json();",
-                      "  pm.expect(cuerpo.fixtureSummary).to.be.a('string');",
-                      "  pm.expect(cuerpo.rows).to.be.an('array');",
+                      "  pm.expect(cuerpo.trabajoId).to.be.a('string');",
+                      "  pm.expect(cuerpo.estado).to.eql('en_curso');",
+                      "  pm.collectionVariables.set('VISION_TRABAJO_ID', cuerpo.trabajoId);",
                       "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "200 - Estado del trabajo (manual)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/trabajos/{{VISION_TRABAJO_ID}}",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "trabajos",
+                    "{{VISION_TRABAJO_ID}}"
+                  ]
+                },
+                "description": "H3b. Consulta el trabajo creado por el caso 202. n8n tarda hasta 2 min: repetir la petición hasta `listo`."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.collectionVariables.get('EJECUTAR_VISION_REAL') !== 'true' || !pm.collectionVariables.get('VISION_TRABAJO_ID')) {",
+                      "  pm.execution.skipRequest();",
+                      "}"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                      "pm.test('Estado conocido', () => pm.expect(['en_curso', 'listo', 'error']).to.include(pm.response.json().estado));",
+                      "pm.test('Si terminó, trae la forma del resultado', () => {",
+                      "  const b = pm.response.json();",
+                      "  if (b.estado === 'listo') { pm.expect(b.resultado.fixtureSummary).to.be.a('string'); pm.expect(b.resultado.rows).to.be.an('array'); }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "response": []
+            },
+            {
+              "name": "404 - Trabajo inexistente",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{HOST}}/api/v1/agente-extractor/trabajos/00000000-0000-0000-0000-000000000000",
+                  "host": [
+                    "{{HOST}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "agente-extractor",
+                    "trabajos",
+                    "00000000-0000-0000-0000-000000000000"
+                  ]
+                },
+                "description": "H3b. Un id que no existe (o de otro usuario) responde 404."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                      "pm.test('Código NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('NOT_FOUND'));"
                     ]
                   }
                 }

@@ -30,9 +30,24 @@ function leerObligatoriaExacta(nombre, validos, fuente) {
   return typeof valor === 'string' && validos.includes(valor) ? valor : null;
 }
 
+/**
+ * Variable opcional con un conjunto cerrado de valores: si no está o viene vacía, devuelve `defecto`;
+ * si trae un valor fuera de la lista devuelve null (el llamador la marca inválida, nunca cae al defecto).
+ * @param {string} nombre
+ * @param {string[]} validos
+ * @param {string} defecto
+ * @param {object} fuente
+ * @returns {string|null}
+ */
+function leerOpcionalEnumerada(nombre, validos, defecto, fuente) {
+  const crudo = fuente?.[nombre];
+  if (crudo === undefined || String(crudo).trim() === '') return defecto;
+  return leerObligatoriaEnumerada(nombre, validos, fuente);
+}
+
 /** Texto del log de arranque. Solo nombres de variables: nunca sus valores. */
 function mensajeVariablesInvalidas(nombres) {
   return `[config] Variables obligatorias ausentes o inválidas: ${nombres.join(', ')}. La API responde 503.`;
 }
 
-module.exports = { leerObligatoriaEnumerada, leerObligatoriaExacta, mensajeVariablesInvalidas };
+module.exports = { leerObligatoriaEnumerada, leerObligatoriaExacta, leerOpcionalEnumerada, mensajeVariablesInvalidas };

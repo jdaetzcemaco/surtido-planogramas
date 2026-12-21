@@ -67,9 +67,10 @@ function validarBody(schema, body) {
 
 // ─── Handlers ────────────────────────────────────────────────────────────────
 
-async function procesarMensaje(req, res, next) {
-  try {
-    const datos = validarBody(schemaMensaje, req.body);
+// Trabajo asíncrono (H3b): valida aquí y devuelve la función que corre en segundo plano.
+function prepararMensaje(req) {
+  const datos = validarBody(schemaMensaje, req.body);
+  return async () => {
     const resultado = await agenteExtractor.procesarMensaje(
       {
         mensaje:        datos.mensaje,
@@ -80,15 +81,13 @@ async function procesarMensaje(req, res, next) {
       { openaiClient, catiClient },
     );
 
-    res.json({
+    return {
       mensaje_asistente:    resultado.mensajeAsistente,
       narracion_asistente:  resultado.narracionAsistente,
       borrador:             resultado.borrador,
       listo_para_confirmar: resultado.listoParaConfirmar,
-    });
-  } catch (err) {
-    next(err);
-  }
+    };
+  };
 }
 
-module.exports = { procesarMensaje };
+module.exports = { prepararMensaje };

@@ -210,11 +210,16 @@ reinicia la app y no requiere redeploy.
 | `OPENIA_TOKEN`, `OPENAI_MODEL` | Agentes de `back/src/agents/`. |
 | `N8N_VISION_WEBHOOK_URL`, `N8N_API_KEY`, `N8N_AUTH_HEADER_NAME` | Extractor visual (`POST /agente-extractor/vision`): URL https del webhook de n8n (sensible), secreto del Header Auth y nombre del header (`SIP`). **Desplegar el back con estas variables antes o junto con el front**: sin ellas el extractor responde 503. Estado: **DEV configurado (2026-12-01)**; PROD pendiente. Futuro: Key Vault (DT-86). |
 | `AZURE_STORAGE_CONNECTION_STRING`, `AZURE_STORAGE_CONTAINER_ADJUNTOS` | Adjuntos en Azure Blob. La connection string debe incluir `AccountKey`: con ella el backend firma las URLs SAS de subida y descarga de adjuntos. |
+| `SESION_LLAVE` | **Sensible.** 32 bytes en base64 para cifrar el JWT de CAO en `SesionNavegador` (H3b). Generarla en la máquina de quien la configura (`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`), una distinta por ambiente, y no copiarla a chats ni documentos. Sin ella: `production` no abre sesiones con cookie (503 en `POST /auth/sesion`); otros ambientes usan una llave en memoria (cada reinicio cierra las sesiones). Con otro largo, la API entra en 503. Cambiarla cierra todas las sesiones. Futuro: Key Vault. |
+| `SESION_INACTIVIDAD_MIN`, `SESION_MAXIMA_HORAS` | Opcionales, defecto `30` y `10` (topes 240 y 24). Vencimiento propio de la sesión del navegador; CAO corta antes con su tope de 2 h. |
+| `SESION_ORIGENES` | Opcional. Origen de la SWA del ambiente (`https://<host>`, sin `/` final; varios separados por coma). Con la cookie, un `Origin` distinto responde 403. Vacía = no se revisa `Origin` (siguen `X-SIP-Solicitud` y `SameSite=Strict`). Recomendado en DEV y PROD. |
+| `SESION_TRANSPORTE` | Opcional, defecto `mixto`. Cómo llega el JWT de CAO (H3b): `mixto` = cookie HttpOnly o `Authorization: Bearer` (transición y Postman); `cookie` = solo la cookie, el Bearer solo vale en `POST /auth/sesion`. DEV: `mixto`. PROD: `cookie` una vez verificado el backend enlazado. Un valor escrito e inválido deja la API en 503. Ver "Sesión en cookie (H3b)". |
+| `TRUST_PROXY_SALTOS` | Opcional, defecto `1`, tope `3`. Proxies de confianza delante de la API (H7). Con el backend enlazado de la SWA puede requerir `2`: medirlo en DEV (ver "Sesión en cookie (H3b)"). |
 | `PRUEBAS_HABILITADAS` | `true` solo en DEV: monta `/pruebas/fixtures` y `/pruebas/limpieza` y habilita el encabezado `X-Corrida-Prueba` para la colección Postman. Se monta solo con `PRUEBAS_HABILITADAS=true` y `NODE_ENV` `development` o `test` (lista permitida) y sin variables obligatorias inválidas. En prod no se define. Si aparece el log `[pruebas] rutas de soporte montadas` en PROD, es una alarma: quitar la variable. Requiere la migración 020 (tabla `DatoPrueba`), que se aplica al publicar junto con la 019. |
 
 ### `trust proxy` (H7)
 
-El API usa `app.set('trust proxy', 1)` porque el navegador llama directo a `*.azurewebsites.net` y solo está delante el front end de App Service. Si se pone Front Door, Application Gateway, APIM o un backend enlazado de la SWA delante, hay que subir ese número en `back/src/infrastructure/http/app.js` antes de publicar: con un valor menor la IP del cliente sería la del proxy y con `true` se confiaría en un `X-Forwarded-For` falsificado.
+El API usa `app.set('trust proxy', TRUST_PROXY_SALTOS)` (defecto `1`: solo el front end de App Service). Si se pone Front Door, Application Gateway, APIM o el backend enlazado de la SWA delante, puede hacer falta subir el número con la variable: con un valor menor la IP del cliente sería la del proxy y con `true` se confiaría en un `X-Forwarded-For` falsificado. Hoy ningún limitador usa la IP (todos van por usuario), así que un valor bajo solo afecta los logs.
 
 ### `CAO_COD_MODULO=PLANOGRAMA`: orden obligatorio (S-06)
 
@@ -285,6 +290,48 @@ antes del build y vuelve a validarla al escribir la CSP: si falta o no cumple, *
 
 El despliegue del backend se autentica en Azure con OIDC (secrets `AZUREAPPSERVICE_*`). La
 identidad necesita una credencial federada por rama (`refs/heads/develop` y `refs/heads/main`). Ver "CI/CD (H9)".
+
+### Sesión en cookie (H3b, DT-115)
+
+Desde la rama `seg/h3b-cookie-sesion` la sesión del navegador sigue el patrón de la opción B de Scraping: la cookie
+HttpOnly `__Host-sip_sesion` lleva un id aleatorio y el JWT de CAO queda cifrado en la tabla `SesionNavegador`
+(migración 021). Ver `CAO.md` §Sesión en cookie. La cookie solo funciona si front y API comparten origen, así que la API
+se sirve a través de la Static Web App con un **backend enlazado**, y las rutas de IA del extractor pasan a trabajos
+asíncronos (el proxy corta a los ~45 s).
+
+**Puesta en marcha por ambiente (DEV primero):**
+
+1. Migración 021 (`npm run migrate` en DEV; `migrate:prod` con confirmación en PROD).
+2. App Service: `SESION_LLAVE` (nueva, por ambiente), `SESION_ORIGENES=https://<host de la SWA>`,
+   `SESION_TRANSPORTE=mixto` (DEV) y `CORS_ORIGIN=https://<host de la SWA>` (cierra DT-131).
+3. Publicar el back (acepta cookie y Bearer; las rutas de IA ya responden 202).
+4. Static Web App del ambiente en plan **Standard** → APIs → *Link* → tipo **Web App** → `planogramas-api-dev`
+   (o `-prod`). Al enlazar, Azure agrega al App Service un proveedor de autenticación "Azure Static Web Apps (Linked)":
+   el navegador y Postman ya no llegan directo a `*.azurewebsites.net`. Todo pasa por `https://<swa>/api/v1`.
+5. Variable de GitHub `VITE_API_URL_DEV` (o `VITE_API_URL`) = `https://<host de la SWA>/api/v1` y publicar el front en
+   seguida (entre el paso 4 y este, el front anterior llama directo al App Service y falla). La CSP queda con la SWA en
+   `connect-src`.
+6. Verificar (lista de abajo). PROD: `SESION_TRANSPORTE=cookie` al terminar la verificación.
+
+**Desenlazar (vuelta atrás):** SWA → APIs → desenlazar; en el App Service → Autenticación → quitar el proveedor
+"Azure Static Web Apps (Linked)" ("Quitar autenticación") y reiniciar (sin esto todo responde 401, lección de Scraping);
+volver `VITE_API_URL*` a la URL del App Service y publicar el front anterior.
+
+**Restricción por IP (H14a, P13):** al enlazar, el App Service solo acepta a la SWA, así que la restricción por IP de
+los usuarios se pone en la SWA: `networking.allowedIpRanges` en `staticwebapp.config.json` (plan Standard; aplica al
+sitio y a `/api`). Ese archivo es el mismo para DEV y PROD; si los rangos difieren, completarlos en el workflow como
+`__ORIGEN_API__`. Pendiente hasta tener los rangos de infraestructura.
+
+**Verificación en DEV (reemplaza la prueba de diseño `PRUEBA-DISENO-H3b.md`):**
+
+- [ ] `GET https://<swa>/api/v1/health` → 200; llamada directa a `https://planogramas-api-dev.azurewebsites.net/api/v1/health` → rechazada (anotar el código).
+- [ ] Entrar desde NOVA: `POST /api/v1/auth/sesion` devuelve `Set-Cookie: __Host-sip_sesion=…; HttpOnly; Secure; SameSite=Strict` a través de la SWA; `document.cookie` no la muestra; `localStorage` no tiene `planogramas.tokenCao`; la URL queda en `/auth` sin token.
+- [ ] Recargar mantiene la sesión (Chrome, Edge y Safari de iOS).
+- [ ] Una petición con la cookie y sin `X-SIP-Solicitud` → 403; con `Origin` ajeno → 403.
+- [ ] *Salir* → 204, la cookie se borra y la siguiente petición → 401 (la fila de `SesionNavegador` desaparece).
+- [ ] Extractor: visión, imagen y chat responden 202 y el resultado llega por la consulta; el importador de PDF con un archivo real (hasta 15 MB: el cuerpo en base64 pesa ~20 MB) pasa por la SWA. Si el proxy rechaza el cuerpo, el PDF se sube a Blob con SAS (cambio aparte).
+- [ ] Log del App Service: `X-Forwarded-For` y `req.ip` → fijar `TRUST_PROXY_SALTOS` (1 o 2).
+- [ ] Corrida Postman contra `https://<swa-dev>/api/v1` con Bearer (`SESION_TRANSPORTE=mixto`) en verde; las del extractor esperan 202.
 
 ### Cabeceras de seguridad (CSP)
 

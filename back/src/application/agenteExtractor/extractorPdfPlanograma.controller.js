@@ -42,21 +42,19 @@ function validarPdf(base64) {
   if (!cabecera.startsWith('%PDF-')) throw errorValidacion('El archivo no es un PDF válido');
 }
 
-async function procesarPdf(req, res, next) {
-  try {
-    const datos = validarBody(schemaPdf, req.body);
-    validarPdf(datos.pdf_base64);
+// Trabajo asíncrono (H3b): valida aquí (400 en la misma respuesta) y devuelve la función que corre en
+// segundo plano; el front consulta GET /agente-extractor/trabajos/:id.
+function prepararPdf(req) {
+  const datos = validarBody(schemaPdf, req.body);
+  validarPdf(datos.pdf_base64);
 
+  return async () => {
     const accesorios = await accesorioRepo.listar({});
-    const resultado = await extractorPdfPlanograma.procesarPdf(
+    return extractorPdfPlanograma.procesarPdf(
       { pdfBase64: datos.pdf_base64, nombreArchivo: datos.nombre_archivo },
       { openaiClient, catiClient, accesorios, modelo: env.openai.modelPdf, razonamiento: env.openai.razonamientoPdf },
     );
-
-    res.json(resultado);
-  } catch (err) {
-    next(err);
-  }
+  };
 }
 
-module.exports = { procesarPdf };
+module.exports = { prepararPdf };

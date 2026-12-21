@@ -286,7 +286,8 @@ Vista de solo lectura del analista (Productos → Por tienda): todas las combina
 
 | Método | Ruta | Actor | Permiso | CU | Descripción |
 |--------|------|-------|---------|----|-------------|
-| `POST` | `/agente-extractor/vision` | Analista | A | — | Analiza fotos de un mueble contra el catálogo y devuelve filas/facings detectados. El back reenvía a n8n (Claude Vision) servidor a servidor; limitado por usuario (30/min general, 10 cada 5 min). Contrato: `Contratos/22_agente_extractor/POST_vision.md`. |
+| `GET` | `/agente-extractor/trabajos/:id` | Analista | A | — | Estado de un trabajo asíncrono del mismo usuario (`en_curso` / `listo` con `resultado` / `error`). Desde H3b las cinco rutas de IA (`mensaje`, `imagen`, `facings`, `pdf-planograma`, `vision`) responden `202 { trabajoId }`. Limitador propio 120/min. Contrato: `Contratos/22_agente_extractor/GET_trabajo.md`. |
+| `POST` | `/agente-extractor/vision` | Analista | A | — | Analiza fotos de un mueble contra el catálogo y devuelve filas/facings detectados (trabajo asíncrono, 202). El back reenvía a n8n (Claude Vision) servidor a servidor; limitado por usuario (30/min general, 10 cada 5 min). Contrato: `Contratos/22_agente_extractor/POST_vision.md`. |
 
 ---
 
@@ -294,6 +295,7 @@ Vista de solo lectura del analista (Productos → Por tienda): todas las combina
 
 | Método | Ruta | Permiso | Descripción | Contrato |
 |---|---|---|---|---|
+| `POST` | `/auth/sesion` | Bearer de CAO | Inicio de sesión: valida el JWT, abre la sesión del navegador y responde con la cookie HttpOnly `__Host-sip_sesion` (H3b) | `Contratos/00_auth/POST_auth_sesion.md` |
 | `GET` | `/auth/sesion` | autenticado | Usuario de la sesión (lista blanca) y capacidades | `Contratos/00_auth/GET_auth_sesion.md` |
 | `POST` | `/auth/keepalive` | autenticado | Latido del front; el backend extiende la sesión en CAO | — |
 | `POST` | `/auth/salir` | autenticado | Logout del lado de SIP: el token deja de servir en este backend | `Contratos/00_auth/POST_auth_salir.md` |
@@ -304,7 +306,7 @@ Qué es CAO, vigencias de la sesión y logout: `Arquitectura/CAO.md`.
 
 ## Notas generales de diseño
 
-- **Autenticación**: todos los endpoints (salvo `/health`) requieren el JWT de usuario emitido por CAO. El header es `Authorization: Bearer {token}`. El backend lo valida con `GET {CAO_BASE_URL}/auth/validar_token` y, sin esperar, renueva la sesión en CAO con `POST {CAO_BASE_URL}/auth/keepalive` (máximo uno por token cada 60 s; nunca bloquea el request).
+- **Autenticación**: todos los endpoints (salvo `/health`) requieren el JWT de usuario emitido por CAO. Desde H3b el navegador manda la cookie HttpOnly `__Host-sip_sesion` (un id de sesión; el JWT queda cifrado en `SesionNavegador`) más el header `X-SIP-Solicitud: 1` (CSRF); la sesión la abre `POST /auth/sesion`; con `SESION_TRANSPORTE=mixto` también se acepta `Authorization: Bearer {token}` (Postman, transición) y con `cookie` el Bearer solo vale en `POST /auth/sesion`. El backend lo valida con `GET {CAO_BASE_URL}/auth/validar_token` y, sin esperar, renueva la sesión en CAO con `POST {CAO_BASE_URL}/auth/keepalive` (máximo uno por token cada 60 s; nunca bloquea el request).
 - **Versionado**: prefijo `/api/v1` en todas las rutas.
 - **Autorización**: la columna `Permiso` indica la regla de cada endpoint: **A** = analista (todos PLA001–PLA008, transitoria), **I** = lectura compartida (PLA009, PLA010 o A), **C** = PLA005 o PLA006 (contenido de la versión, siempre junto con A) y `PLA00X` = permiso CAO concreto. Sin el permiso, `403 { error: { code: 'FORBIDDEN', message: 'No tienes permiso para esta acción' } }` antes de cualquier validación. Los endpoints que aún no existen (secciones 6, 7 y 13, `validar-publicacion` y `capacidad`) llevan `—`. Detalle en [[SEGURIDAD_PERMISOS]].
 - **Errores estándar**: `400` validación, `401` no autenticado, `403` sin permiso, `404` recurso no encontrado, `409` conflicto de estado, `422` entidad no procesable (ej. desborde sin confirmación).

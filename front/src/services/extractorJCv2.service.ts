@@ -2,9 +2,9 @@
 // (catalog con imagen_url en vez de specs de ficha técnica).
 import type { ResultadoExtraccionJCv2, SolicitudExtraccionJCv2 } from '../types/extractorJCv2';
 import { recortarSolicitudVision } from '../utils/topesExtractorVision';
-import { httpClient } from './httpClient';
+import { ejecutarTrabajo } from './trabajos.service';
 
 export const extractorJCv2Service = {
   analizar: (solicitud: SolicitudExtraccionJCv2) =>
-    httpClient.post<ResultadoExtraccionJCv2>('/agente-extractor/vision', recortarSolicitudVision(solicitud)),
+    ejecutarTrabajo<ResultadoExtraccionJCv2>('/agente-extractor/vision', recortarSolicitudVision(solicitud)),
 };

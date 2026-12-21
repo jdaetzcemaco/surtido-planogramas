@@ -1,6 +1,6 @@
 import { CAO_PORTAL_URL } from '../../config/env';
 import { useAuth } from '../../context/AuthContext';
-import { sesionService } from '../../services/sesion.service';
+import { avisarSalidaAlServidor } from '../../services/auth.service';
 import { Button } from '../../components/ui/Button/Button';
 import { PantallaAcceso } from '../Acceso/PantallaAcceso';
 
@@ -17,7 +17,11 @@ export function SinAcceso() {
           <a
             className="button button--primary"
             href={CAO_PORTAL_URL}
-            onClick={() => sesionService.limpiar()}
+            onClick={(evento) => {
+              // Cierra la sesión de SIP (borra la cookie) antes de ir a NOVA.
+              evento.preventDefault();
+              void avisarSalidaAlServidor().finally(() => window.location.assign(CAO_PORTAL_URL ?? '/'));
+            }}
             autoFocus
           >
             Ir a NOVA

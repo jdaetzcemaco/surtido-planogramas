@@ -18,10 +18,13 @@ export class ApiError extends Error {
 interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /** Headers extra de una sola petición (ej. el Bearer de POST /auth/sesion). */
+  headers?: Record<string, string>;
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
-  const url = new URL(`${API_BASE_URL}${path}`);
+  // API_BASE_URL puede ser relativa (`/api/v1`, mismo origen) o absoluta (URL de la SWA).
+  const url = new URL(`${API_BASE_URL}${path}`, window.location.origin);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
@@ -31,11 +34,16 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
 }
 
 function enviar(method: string, path: string, options: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> =
-    options.body !== undefined ? { 'Content-Type': 'application/json' } : {};
+  const headers: Record<string, string> = {
+    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...options.headers,
+  };
 
+  // La cookie de sesión (H3b) solo viaja a la misma origen: front y API comparten dominio
+  // (backend enlazado de la Static Web App, o el proxy de Vite en local).
   return fetch(buildUrl(path, options.query), {
     method,
+    credentials: 'same-origin',
     headers: authInterceptor.alEnviar(headers),
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   })
@@ -87,7 +95,8 @@ async function requestBinario(
 
 export const httpClient = {
   get:    <T>(path: string, query?: RequestOptions['query']) => request<T>('GET', path, { query }),
-  post:   <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
+  post:   <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    request<T>('POST', path, { body, headers }),
   getBinario: (path: string, query?: RequestOptions['query']) => requestBinario('GET', path, undefined, query),
   postBinario: (path: string, body?: unknown) => requestBinario('POST', path, body),
   patch:  <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),

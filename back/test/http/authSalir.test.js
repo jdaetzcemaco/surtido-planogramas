@@ -27,7 +27,7 @@ const esperarTick = () => new Promise((r) => setImmediate(r));
 // Ejecuta el controller de logout como lo hace la app: dentro del contexto de la solicitud.
 function salir(token) {
   let status;
-  const res = { status(s) { status = s; return this; }, end() {} };
+  const res = { status(s) { status = s; return this; }, end() {}, clearCookie() {} };
   ejecutarConContexto({ tokenCAO: token, usuario: {} }, () => cerrarSesion({}, res));
   return status;
 }
